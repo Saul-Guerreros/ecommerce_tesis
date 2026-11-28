@@ -13,22 +13,22 @@
                [(ngModel)]="search" (ngModelChange)="onSearchChange()" />
       </div>
       <div class="col-md-2">
-        <select cSelect [(ngModel)]="filtroEstado" (ngModelChange)="cargar()">
+        <select cSelect [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()">
           <option value="">Todos los estados</option>
           <option *ngFor="let e of estados" [value]="e.valor">{{ e.descripcion }}</option>
         </select>
       </div>
       <div class="col-md-2">
-        <select cSelect [(ngModel)]="filtroFe" (ngModelChange)="cargar()">
+        <select cSelect [(ngModel)]="filtroFe" (ngModelChange)="filtrar()">
           <option value="">Toda factura electrónica</option>
           <option *ngFor="let e of feEstados" [value]="e.valor">{{ e.descripcion }}</option>
         </select>
       </div>
       <div class="col-md-2">
-        <input cFormControl type="date" [(ngModel)]="filtroDesde" (ngModelChange)="cargar()" />
+        <input cFormControl type="date" [(ngModel)]="filtroDesde" (ngModelChange)="filtrar()" />
       </div>
       <div class="col-md-2">
-        <input cFormControl type="date" [(ngModel)]="filtroHasta" (ngModelChange)="cargar()" />
+        <input cFormControl type="date" [(ngModel)]="filtroHasta" (ngModelChange)="filtrar()" />
       </div>
       <div class="col-md-1">
         <button cButton color="secondary" variant="outline" class="w-100" (click)="limpiarFiltros()">
@@ -38,7 +38,7 @@
     </div>
 
     <div class="text-muted small mb-2" *ngIf="!cargando">
-      {{ ventas.length }} factura(s) encontrada(s)
+      {{ total }} factura(s) encontrada(s)
     </div>
 
     <div class="text-center py-4" *ngIf="cargando">
@@ -98,6 +98,33 @@
         </tr>
       </tbody>
     </table>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3"
+         *ngIf="!cargando && total > 0">
+      <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted">Por página</span>
+        <select cSelect sizing="sm" style="width: auto" [(ngModel)]="perPage" (ngModelChange)="filtrar()">
+          <option [ngValue]="10">10</option>
+          <option [ngValue]="25">25</option>
+          <option [ngValue]="50">50</option>
+          <option [ngValue]="100">100</option>
+        </select>
+      </div>
+
+      <nav *ngIf="lastPage > 1" aria-label="Paginación de facturas de venta">
+        <ul class="pagination mb-0">
+          <li class="page-item" [class.disabled]="currentPage === 1">
+            <a class="page-link" role="button" (click)="cambiarPagina(currentPage - 1)">Anterior</a>
+          </li>
+          <li class="page-item" *ngFor="let p of paginasVisibles" [class.active]="p === currentPage">
+            <a class="page-link" role="button" (click)="cambiarPagina(p)">{{ p }}</a>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage === lastPage">
+            <a class="page-link" role="button" (click)="cambiarPagina(currentPage + 1)">Siguiente</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
   </c-card-body>
 </c-card>
 

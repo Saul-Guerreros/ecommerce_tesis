@@ -106,26 +106,30 @@ class CuentaPorCobrarController extends Controller
     public function index(Request $request): JsonResponse
     {
         $pendiente = fn ($q) => $q->where('cco_estado', CtaCobrar::ESTADO_PENDIENTE);
+        $hoy       = now()->toDateString();
 
-        $query = VentaCab::query()
+        // Próximo vencimiento y saldo pendiente de la factura, como subconsultas
+        // correlacionadas: los filtros y el orden se resuelven en SQL para poder
+        // paginar. Antes se traía TODA la cartera con get() y se filtraba en PHP,
+        // lo que agotaba el memory_limit con muchas facturas a crédito.
+        $estadoPend = CtaCobrar::ESTADO_PENDIENTE;
+        $proxVenc   = '(SELECT MIN(c.cco_vencim) FROM cta_cobrar c
+                         WHERE c.cco_venid = venta_cab.ven_id AND c.cco_estado = ?)';
+        $saldoPend  = '(SELECT COALESCE(SUM(c.cco_saldo), 0) FROM cta_cobrar c
+                         WHERE c.cco_venid = venta_cab.ven_id AND c.cco_estado = ?)';
+
+        $base = VentaCab::query()
             ->where('ven_condicion', VentaCab::CONDICION_CREDITO)
-            ->vigente()
-            ->withCount(['cuotas as cco_total'])
-            ->withCount(['cuotas as cco_pendientes' => $pendiente])
-            ->withSum(['cuotas as cco_saldo' => $pendiente], 'cco_saldo')
-            ->withMin(['cuotas as cco_proxvencim' => $pendiente], 'cco_vencim')
-            // Nombre y documento del cliente salen de su ficha cuando la factura
-            // no guardó el dato: se carga de una vez para no consultar fila por fila.
-            ->with('cliente.persona');
+            ->vigente();
 
         if ($request->filled('cliente')) {
-            $query->where('ven_cliid', $request->cliente);
+            $base->where('ven_cliid', $request->cliente);
         }
 
         if ($request->filled('search')) {
             $search = '%' . strtolower($request->search) . '%';
 
-            $query->where(function ($q) use ($search) {
+            $base->where(function ($q) use ($search) {
                 $q->whereRaw('LOWER(ven_razonsocial) LIKE ?', [$search])
                   ->orWhereRaw('LOWER(ven_ruc) LIKE ?', [$search])
                   ->orWhereRaw('LOWER(ven_ci) LIKE ?', [$search])
@@ -137,53 +141,64 @@ class CuentaPorCobrarController extends Controller
             });
         }
 
-        $facturas = $query->get();
-
-        // El recurso lee ven_cli_razon / ven_cli_doc: se completan con la ficha
-        // del cliente para que la columna Cliente nunca quede vacía.
-        $facturas->each(function (VentaCab $f) {
-            $f->setAttribute('ven_cli_razon', $this->nombreCliente($f));
-            $f->setAttribute('ven_cli_doc', $this->documentoCliente($f));
-        });
-
         $estado = $request->input('estado', 'pendientes');
-        $hoy    = now()->toDateString();
 
         if ($estado === 'vencidas') {
-            $facturas = $facturas->filter(
-                fn ($f) => $f->cco_proxvencim !== null && $f->cco_proxvencim < $hoy
-            );
+            $base->whereRaw("{$proxVenc} < ?", [$estadoPend, $hoy]);
         } elseif ($estado !== 'todas') {
-            $facturas = $facturas->filter(fn ($f) => (float) $f->cco_saldo > 0);
+            $base->whereRaw("{$saldoPend} > 0", [$estadoPend]);
         }
 
         // Rango sobre el proximo vencimiento: "que me vence esta semana".
         if ($request->filled('desde')) {
-            $facturas = $facturas->filter(
-                fn ($f) => $f->cco_proxvencim !== null && $f->cco_proxvencim >= $request->desde
-            );
+            $base->whereRaw("{$proxVenc} >= ?", [$estadoPend, $request->desde]);
         }
 
         if ($request->filled('hasta')) {
-            $facturas = $facturas->filter(
-                fn ($f) => $f->cco_proxvencim !== null && $f->cco_proxvencim <= $request->hasta
-            );
+            $base->whereRaw("{$proxVenc} <= ?", [$estadoPend, $request->hasta]);
         }
 
-        // Las que no vencen nada van al final de la lista.
-        $facturas = $facturas
-            ->sortBy(fn ($f) => $f->cco_proxvencim ?? '9999-12-31')
-            ->values();
+        // Totales de TODA la cartera filtrada (no solo de la página visible).
+        $totales = [
+            'facturas' => (clone $base)->count(),
+            'saldo'    => round((float) CtaCobrar::where('cco_estado', $estadoPend)
+                ->whereIn('cco_venid', (clone $base)->select('ven_id'))
+                ->sum('cco_saldo'), 2),
+            'vencidas' => (clone $base)->whereRaw("{$proxVenc} < ?", [$estadoPend, $hoy])->count(),
+        ];
+
+        $perPage  = min(max((int) $request->query('per_page', 25), 5), 100);
+        $facturas = (clone $base)
+            ->withCount(['cuotas as cco_total'])
+            ->withCount(['cuotas as cco_pendientes' => $pendiente])
+            ->withSum(['cuotas as cco_saldo' => $pendiente], 'cco_saldo')
+            ->withMin(['cuotas as cco_proxvencim' => $pendiente], 'cco_vencim')
+            // Nombre y documento del cliente salen de su ficha cuando la factura
+            // no guardó el dato: se carga de una vez para no consultar fila por fila.
+            ->with('cliente.persona')
+            // Las que no vencen nada van al final de la lista.
+            ->orderByRaw("{$proxVenc} ASC NULLS LAST", [$estadoPend])
+            ->orderByDesc('ven_id')
+            ->paginate($perPage);
+
+        // El recurso lee ven_cli_razon / ven_cli_doc: se completan con la ficha
+        // del cliente para que la columna Cliente nunca quede vacía.
+        foreach ($facturas->items() as $f) {
+            $f->setAttribute('ven_cli_razon', $this->nombreCliente($f));
+            $f->setAttribute('ven_cli_doc', $this->documentoCliente($f));
+        }
 
         return response()->json([
-            'data' => CuentaPorCobrarResource::collection($facturas),
-            'totales' => [
-                'facturas' => $facturas->count(),
-                'saldo'    => round((float) $facturas->sum('cco_saldo'), 2),
-                'vencidas' => $facturas->filter(
-                    fn ($f) => $f->cco_proxvencim !== null && $f->cco_proxvencim < $hoy
-                )->count(),
+            'data'    => CuentaPorCobrarResource::collection($facturas->items()),
+            'meta'    => [
+                'current_page' => $facturas->currentPage(),
+                'last_page'    => $facturas->lastPage(),
+                'per_page'     => $facturas->perPage(),
+                'total'        => $facturas->total(),
+                'from'         => $facturas->firstItem(),
+                'to'           => $facturas->lastItem(),
             ],
+            'totales' => $totales,
         ], 200);
     }
 

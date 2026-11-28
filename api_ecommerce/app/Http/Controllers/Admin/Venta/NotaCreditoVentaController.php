@@ -111,17 +111,30 @@ class NotaCreditoVentaController extends Controller
             $query->whereDate('ncv_fecha', '<=', $request->hasta);
         }
 
-        $notas = $query->orderByDesc('ncv_id')->get();
-
-        return response()->json(['data' => NotaCreditoVentaResource::collection($notas)], 200);
-    
         // Estado de la declaración electrónica. 'sin' = NC emitidas antes de
-        // activar la integración (no tienen registro).
+        // activar la integración (no tienen registro). Antes estaba DESPUÉS
+        // del return y nunca se aplicaba.
         if ($request->filled('fe_estado')) {
             $request->fe_estado === 'sin'
                 ? $query->whereDoesntHave('fe')
                 : $query->whereHas('fe', fn ($q) => $q->where('nfe_estado', $request->fe_estado));
         }
+
+        // Paginado: un get() de todo el historial agota el memory_limit de PHP.
+        $perPage = min(max((int) $request->query('per_page', 25), 5), 100);
+        $notas   = $query->orderByDesc('ncv_id')->paginate($perPage);
+
+        return response()->json([
+            'data' => NotaCreditoVentaResource::collection($notas->items()),
+            'meta' => [
+                'current_page' => $notas->currentPage(),
+                'last_page'    => $notas->lastPage(),
+                'per_page'     => $notas->perPage(),
+                'total'        => $notas->total(),
+                'from'         => $notas->firstItem(),
+                'to'           => $notas->lastItem(),
+            ],
+        ], 200);
 
     }
 

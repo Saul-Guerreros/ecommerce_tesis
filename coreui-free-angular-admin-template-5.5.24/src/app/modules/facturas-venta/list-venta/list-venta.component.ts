@@ -38,6 +38,12 @@ export class ListVentaComponent implements OnInit {
 
   private searchSubject = new Subject<string>();
 
+  // Paginación (server-side)
+  currentPage = 1;
+  lastPage = 1;
+  perPage = 25;
+  total = 0;
+
   verModalVisible = false;
   ventaSeleccionada: Venta | null = null;
 
@@ -73,26 +79,38 @@ export class ListVentaComponent implements OnInit {
 
     this.searchSubject
       .pipe(debounceTime(400), distinctUntilChanged())
-      .subscribe(() => this.cargar());
+      .subscribe(() => this.cargar(1));
   }
 
   onSearchChange(): void {
     this.searchSubject.next(this.search);
   }
 
-  cargar(): void {
+  /** Sin argumento recarga la página actual (tras anular, reintentar o emitir NC). */
+  cargar(page: number = this.currentPage): void {
     this.cargando = true;
 
     this.service
-      .getAll({
+      .getPaginado({
         search: this.search,
         estado: this.filtroEstado,
         fe_estado: this.filtroFe,
         desde: this.filtroDesde,
         hasta: this.filtroHasta,
-      })
+      }, page, this.perPage)
       .subscribe({
-        next: (res) => { this.ventas = res; this.cargando = false; },
+        next: (res) => {
+          // Si la página quedó vacía (p. ej. por un filtro), retrocede una.
+          if (res.data.length === 0 && res.meta.current_page > 1) {
+            this.cargar(res.meta.current_page - 1);
+            return;
+          }
+          this.ventas      = res.data;
+          this.currentPage = res.meta.current_page;
+          this.lastPage    = res.meta.last_page;
+          this.total       = res.meta.total;
+          this.cargando    = false;
+        },
         error: () => {
           this.toastr.error('No se pudieron cargar las facturas de venta', 'Error');
           this.cargando = false;
@@ -106,7 +124,26 @@ export class ListVentaComponent implements OnInit {
     this.filtroFe = '';
     this.filtroDesde = '';
     this.filtroHasta = '';
-    this.cargar();
+    this.cargar(1);
+  }
+
+  /** Cambiar un filtro siempre vuelve a la página 1. */
+  filtrar(): void {
+    this.cargar(1);
+  }
+
+  cambiarPagina(page: number): void {
+    if (page < 1 || page > this.lastPage || page === this.currentPage) return;
+    this.cargar(page);
+  }
+
+  /** Ventana de máximo 5 páginas alrededor de la actual. */
+  get paginasVisibles(): number[] {
+    const ventana = 5;
+    let inicio = Math.max(1, this.currentPage - Math.floor(ventana / 2));
+    const fin = Math.min(this.lastPage, inicio + ventana - 1);
+    inicio = Math.max(1, fin - ventana + 1);
+    return Array.from({ length: fin - inicio + 1 }, (_, i) => inicio + i);
   }
 
   /**

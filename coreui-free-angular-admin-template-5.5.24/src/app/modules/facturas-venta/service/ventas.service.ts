@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { Venta, VentaConfig, VentaFiltros } from '../models/venta.model';
+import { Venta, VentaConfig, VentaFiltros, VentasPaginadas } from '../models/venta.model';
 import { environment } from '../../../../environments/environment';
 
 /**
@@ -17,15 +17,23 @@ export class VentasService {
 
   constructor(private http: HttpClient) {}
 
+  /** Primera página (lo usa el buscador de facturas del formulario de NC). */
   getAll(filtros: VentaFiltros = {}): Observable<Venta[]> {
-    let params = new HttpParams();
+    return this.getPaginado(filtros).pipe(map((res) => res.data));
+  }
+
+  /** Listado paginado: el backend ya no devuelve todas las facturas juntas. */
+  getPaginado(filtros: VentaFiltros = {}, page = 1, perPage = 25): Observable<VentasPaginadas> {
+    let params = new HttpParams()
+      .set('page', String(page))
+      .set('per_page', String(perPage));
     if (filtros.search) params = params.set('search', filtros.search);
     if (filtros.estado) params = params.set('estado', filtros.estado);
     if (filtros.fe_estado) params = params.set('fe_estado', filtros.fe_estado);
     if (filtros.desde)  params = params.set('desde', filtros.desde);
     if (filtros.hasta)  params = params.set('hasta', filtros.hasta);
 
-    return this.http.get<{ data: Venta[] }>(this.apiUrl, { params }).pipe(map((res) => res.data));
+    return this.http.get<VentasPaginadas>(this.apiUrl, { params });
   }
 
   getConfig(): Observable<VentaConfig> {

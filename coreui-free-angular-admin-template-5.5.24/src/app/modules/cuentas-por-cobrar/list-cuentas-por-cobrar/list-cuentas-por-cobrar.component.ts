@@ -45,6 +45,12 @@ export class ListCuentasPorCobrarComponent implements OnInit {
 
   private searchSubject = new Subject<string>();
 
+  // Paginación (server-side)
+  currentPage = 1;
+  lastPage = 1;
+  perPage = 25;
+  total = 0;
+
   constructor(
     private service: CuentasPorCobrarService,
     private router: Router,
@@ -61,14 +67,14 @@ export class ListCuentasPorCobrarComponent implements OnInit {
 
     this.searchSubject
       .pipe(debounceTime(400), distinctUntilChanged())
-      .subscribe(() => this.cargar());
+      .subscribe(() => this.cargar(1));
   }
 
   onSearchChange(): void {
     this.searchSubject.next(this.search);
   }
 
-  cargar(): void {
+  cargar(page: number = this.currentPage): void {
     this.cargando = true;
 
     this.service.getAll({
@@ -77,11 +83,18 @@ export class ListCuentasPorCobrarComponent implements OnInit {
       estado: this.filtroEstado,
       desde: this.desde,
       hasta: this.hasta,
-    }).subscribe({
+    }, page, this.perPage).subscribe({
       next: (res) => {
-        this.facturas = res.data;
-        this.totales = res.totales;
-        this.cargando = false;
+        if (res.data.length === 0 && res.meta.current_page > 1) {
+          this.cargar(res.meta.current_page - 1);
+          return;
+        }
+        this.facturas    = res.data;
+        this.totales     = res.totales;
+        this.currentPage = res.meta.current_page;
+        this.lastPage    = res.meta.last_page;
+        this.total       = res.meta.total;
+        this.cargando    = false;
       },
       error: () => {
         this.toastr.error('No se pudieron cargar las cuentas a cobrar', 'Error');
@@ -96,7 +109,26 @@ export class ListCuentasPorCobrarComponent implements OnInit {
     this.filtroEstado = 'pendientes';
     this.desde = '';
     this.hasta = '';
-    this.cargar();
+    this.cargar(1);
+  }
+
+  /** Cambiar un filtro siempre vuelve a la página 1. */
+  filtrar(): void {
+    this.cargar(1);
+  }
+
+  cambiarPagina(page: number): void {
+    if (page < 1 || page > this.lastPage || page === this.currentPage) return;
+    this.cargar(page);
+  }
+
+  /** Ventana de máximo 5 páginas alrededor de la actual. */
+  get paginasVisibles(): number[] {
+    const ventana = 5;
+    let inicio = Math.max(1, this.currentPage - Math.floor(ventana / 2));
+    const fin = Math.min(this.lastPage, inicio + ventana - 1);
+    inicio = Math.max(1, fin - ventana + 1);
+    return Array.from({ length: fin - inicio + 1 }, (_, i) => inicio + i);
   }
 
   gestionar(f: CuentaPorCobrar): void {

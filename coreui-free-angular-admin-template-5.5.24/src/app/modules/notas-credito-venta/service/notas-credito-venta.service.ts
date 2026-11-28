@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
   ConfigPorFactura, NotaCreditoVenta, NotaCreditoVentaConfig,
-  NotaCreditoVentaFiltros, NotaCreditoVentaInput,
+  NotaCreditoVentaFiltros, NotaCreditoVentaInput, NotasCreditoPaginadas,
 } from '../models/nota-credito-venta.model';
 import { environment } from '../../../../environments/environment';
 
@@ -24,8 +24,11 @@ export class NotasCreditoVentaService {
 
   constructor(private http: HttpClient) {}
 
-  getAll(filtros: NotaCreditoVentaFiltros = {}): Observable<NotaCreditoVenta[]> {
-    let params = new HttpParams();
+  /** Listado paginado: devuelve data + meta (ya no todas las NC juntas). */
+  getAll(filtros: NotaCreditoVentaFiltros = {}, page = 1, perPage = 25): Observable<NotasCreditoPaginadas> {
+    let params = new HttpParams()
+      .set('page', String(page))
+      .set('per_page', String(perPage));
     if (filtros.search)    params = params.set('search', filtros.search);
     if (filtros.estado)    params = params.set('estado', filtros.estado);
     if (filtros.fe_estado) params = params.set('fe_estado', filtros.fe_estado);
@@ -34,8 +37,7 @@ export class NotasCreditoVentaService {
     if (filtros.desde)     params = params.set('desde', filtros.desde);
     if (filtros.hasta)     params = params.set('hasta', filtros.hasta);
 
-    return this.http.get<{ data: NotaCreditoVenta[] }>(this.apiUrl, { params })
-      .pipe(map((res) => res.data));
+    return this.http.get<NotasCreditoPaginadas>(this.apiUrl, { params });
   }
 
   getConfig(): Observable<NotaCreditoVentaConfig> {

@@ -3,10 +3,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import {
-  ClienteOption, CuentaCobrarDetalle, CuentaPorCobrar, FiltrosCartera, GenerarReciboPayload,
+  CarteraPaginada, ClienteOption, CuentaCobrarDetalle, FiltrosCartera, GenerarReciboPayload,
   GestionConfig, MetodoPagoOption, RechazarChequeCuotaPayload,
   RechazarPagoCuotaPayload, RecibirChequeCuotaPayload,
-  RegistrarCobroCuotaPayload, RespuestaGestion, TotalesCartera,
+  RegistrarCobroCuotaPayload, RespuestaGestion,
   ValidarComprobanteCuotaPayload,
 } from '../models/cuenta-por-cobrar.model';
 import { environment } from '../../../../environments/environment';
@@ -28,11 +28,11 @@ export class CuentasPorCobrarService {
 
   // ---------- Cartera ----------
 
-  getAll(filtros: FiltrosCartera = {}): Observable<{
-    data: CuentaPorCobrar[];
-    totales: TotalesCartera;
-  }> {
-    let params = new HttpParams();
+  /** Cartera paginada: data de la página + meta + totales de TODO lo filtrado. */
+  getAll(filtros: FiltrosCartera = {}, page = 1, perPage = 25): Observable<CarteraPaginada> {
+    let params = new HttpParams()
+      .set('page', String(page))
+      .set('per_page', String(perPage));
 
     if (filtros.search) params = params.set('search', filtros.search);
     if (filtros.cliente) params = params.set('cliente', String(filtros.cliente));
@@ -40,10 +40,7 @@ export class CuentasPorCobrarService {
     if (filtros.desde) params = params.set('desde', filtros.desde);
     if (filtros.hasta) params = params.set('hasta', filtros.hasta);
 
-    return this.http.get<{ data: CuentaPorCobrar[]; totales: TotalesCartera }>(
-      this.apiUrl,
-      { params },
-    );
+    return this.http.get<CarteraPaginada>(this.apiUrl, { params });
   }
 
   /** Combos de los filtros de la cartera. */

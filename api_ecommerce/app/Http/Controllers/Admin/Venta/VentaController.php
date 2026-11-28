@@ -80,9 +80,23 @@ class VentaController extends Controller
             $query->whereDate('ven_fchaem', '<=', $request->hasta);
         }
 
-        $ventas = $query->orderByDesc('ven_id')->get();
+        // Paginado: con historial real (o los seeders demo) un get() de todas
+        // las facturas agotaba el memory_limit de PHP (128 MB) y tiraba el
+        // servidor. Tope de 100 por página.
+        $perPage = min(max((int) $request->query('per_page', 25), 5), 100);
+        $ventas  = $query->orderByDesc('ven_id')->paginate($perPage);
 
-        return response()->json(['data' => VentaCabResource::collection($ventas)], 200);
+        return response()->json([
+            'data' => VentaCabResource::collection($ventas->items()),
+            'meta' => [
+                'current_page' => $ventas->currentPage(),
+                'last_page'    => $ventas->lastPage(),
+                'per_page'     => $ventas->perPage(),
+                'total'        => $ventas->total(),
+                'from'         => $ventas->firstItem(),
+                'to'           => $ventas->lastItem(),
+            ],
+        ], 200);
     }
 
     /**
