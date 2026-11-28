@@ -1,0 +1,84 @@
+<c-modal [visible]="visible" (visibleChange)="$event ? null : cerrar()" size="lg" backdrop="static">
+  <c-modal-header>
+    <h5 cModalTitle *ngIf="cheque as chq">RECHAZAR CHEQUE — {{ chq.tipo_label }}</h5>
+    <button cButtonClose (click)="cerrar()"></button>
+  </c-modal-header>
+
+  <c-modal-body *ngIf="cheque as chq">
+    <form [formGroup]="form">
+
+      <div class="row g-2 small border rounded p-3 mb-3">
+        <div class="col-md-6">
+          <span class="text-muted">Banco:</span>
+          <span class="ms-1 fw-semibold text-break">{{ chq.banco || '—' }}</span>
+        </div>
+        <div class="col-md-6">
+          <span class="text-muted">N° de cheque:</span>
+          <span class="ms-1 fw-semibold">{{ chq.nro || '—' }}</span>
+        </div>
+        <div class="col-md-6">
+          <span class="text-muted">Titular:</span>
+          <span class="ms-1 fw-semibold text-break">{{ chq.nombre || '—' }}</span>
+        </div>
+        <div class="col-md-6">
+          <span class="text-muted">Estado actual:</span>
+          <span class="ms-1 fw-semibold">{{ chq.estado_label }}</span>
+        </div>
+      </div>
+
+      <!-- ===== MOTIVO ===== -->
+      <label class="form-label">Motivo del rechazo <span class="text-danger">*</span></label>
+
+      <div class="form-check mb-2" *ngFor="let m of motivos">
+        <input class="form-check-input" type="radio" formControlName="motivo_id"
+               [value]="m.mrp_id" [id]="'motivoChqCuota' + m.mrp_id"
+               (change)="onMotivoChange()" />
+        <label class="form-check-label" [for]="'motivoChqCuota' + m.mrp_id">{{ m.mrp_descri }}</label>
+      </div>
+
+      <div class="text-muted small" *ngIf="motivos.length === 0">
+        No hay motivos de rechazo configurados para cheques.
+      </div>
+
+      <div class="invalid-feedback d-block" *ngIf="errorBackend('motivo_id')">
+        {{ errorBackend('motivo_id') }}
+      </div>
+
+      <!-- ===== DETALLE PARA EL CLIENTE ===== -->
+      <div class="mt-3">
+        <label class="form-label">
+          Detalle para el cliente
+          <span class="text-danger" *ngIf="detalleObligatorio">*</span>
+        </label>
+        <textarea cFormControl rows="3" formControlName="detalle" maxlength="255"
+                  [class.is-invalid]="errorBackend('detalle')"></textarea>
+        <div class="invalid-feedback d-block" *ngIf="errorBackend('detalle')">
+          {{ errorBackend('detalle') }}
+        </div>
+      </div>
+
+      <c-alert color="warning" class="mt-3 mb-0">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="confirmaRechazoChq"
+                 formControlName="confirma" />
+          <label class="form-check-label" for="confirmaRechazoChq">
+            Confirmo el rechazo de este cheque.
+          </label>
+        </div>
+        <p class="mb-0 mt-2 small">
+          La cuota <strong>sigue pendiente</strong>: el rechazo no cancela nada y el cliente
+          podrá declarar otro pago desde "Mis Cuotas".
+        </p>
+      </c-alert>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer>
+    <button cButton color="secondary" variant="outline" (click)="cerrar()">Cancelar</button>
+    <button cButton color="danger" class="text-white"
+            [disabled]="!puedeGuardar" (click)="rechazar()">
+      <c-spinner size="sm" *ngIf="guardando" class="me-1"></c-spinner>
+      Rechazar cheque
+    </button>
+  </c-modal-footer>
+</c-modal>

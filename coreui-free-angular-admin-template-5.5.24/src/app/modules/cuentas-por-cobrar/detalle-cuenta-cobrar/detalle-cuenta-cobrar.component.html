@@ -1,0 +1,1000 @@
+<div class="text-center py-5" *ngIf="cargando">
+  <c-spinner color="primary"></c-spinner>
+  <div class="text-muted small mt-2">Cargando cuenta...</div>
+</div>
+
+<div *ngIf="!cargando">
+  <ng-container *ngIf="cuenta as c">
+
+    <button cButton color="link" class="px-0 mb-2" (click)="volver()">&#9664; Volver a cuentas a cobrar</button>
+
+    <!-- ====== 1. CABECERA: RESUMEN DE LA CUENTA ====== -->
+    <c-card class="mb-3">
+      <c-card-body class="py-3">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <h5 class="mb-0">CUENTA A COBRAR — FACTURA {{ c.resumen.factura.numero }}</h5>
+          </div>
+
+          <c-badge [color]="colorEstadoCuenta(c.resumen.estado_general.codigo)">
+            {{ c.resumen.estado_general.descripcion }}
+          </c-badge>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-3">
+            <div class="small text-muted">Total financiado</div>
+            <div class="fw-semibold">Gs. {{ formatoGs(c.resumen.total_financiado) }}</div>
+          </div>
+          <div class="col-md-3">
+            <div class="small text-muted">Saldo pendiente</div>
+            <div class="fw-bold">Gs. {{ formatoGs(c.resumen.saldo_pendiente) }}</div>
+          </div>
+          <div class="col-md-3">
+            <div class="small text-muted">Cuotas pagadas</div>
+            <div class="fw-semibold">
+              {{ c.resumen.cuotas_pagadas }} de {{ c.resumen.cuotas_total }}
+              <span class="text-danger small ms-1" *ngIf="c.resumen.cuotas_vencidas > 0">
+                ({{ c.resumen.cuotas_vencidas }} vencida{{ c.resumen.cuotas_vencidas === 1 ? '' : 's' }})
+              </span>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="small text-muted">Deuda total del cliente</div>
+            <div class="fw-semibold">Gs. {{ formatoGs(c.resumen.deuda_cliente) }}</div>
+          </div>
+        </div>
+      </c-card-body>
+    </c-card>
+
+    <div class="row g-3">
+
+      <!-- ============ COLUMNA IZQUIERDA ============ -->
+      <!-- Misma posición que CLIENTE / ENTREGA en Gestión de Pedidos. -->
+      <div class="col-lg-4 col-xxl-3">
+
+        <!-- ====== 2.1 CLIENTE (misma estructura que Gestión de Pedidos, versión compacta) ====== -->
+        <c-card class="mb-3" *ngIf="cliente as cli">
+          <c-card-header class="d-flex justify-content-between align-items-center py-2">
+            <strong>CLIENTE</strong>
+            <span class="small text-muted">{{ cli.tipo || '—' }}</span>
+          </c-card-header>
+
+          <c-card-body class="py-2">
+            <div class="fw-semibold">{{ cli.nombre || '—' }}</div>
+
+            <div class="small text-muted text-break">
+              {{ cli.tipo_doc }} {{ cli.documento }}
+              <span *ngIf="cli.telefono"> · {{ cli.telefono }}</span>
+            </div>
+            <div class="small text-muted text-break" *ngIf="cli.correo">{{ cli.correo }}</div>
+
+            <div class="small mt-2">
+              Cliente desde: {{ clienteDesde || '—' }}
+              · Pedidos anteriores: {{ pedidosAnteriores }}
+            </div>
+
+            <!-- Gestión de mora: contactar al cliente -->
+            <div class="d-flex flex-wrap gap-2 mt-2" *ngIf="whatsappUrl || cli.correo">
+              <a *ngIf="whatsappUrl" class="btn btn-outline-success btn-sm"
+                 [href]="whatsappUrl" target="_blank" rel="noopener">WhatsApp</a>
+              <a *ngIf="cli.correo" class="btn btn-outline-secondary btn-sm"
+                 [href]="'mailto:' + cli.correo">Correo</a>
+            </div>
+
+            <button cButton color="secondary" variant="outline" size="sm" class="w-100 mt-2"
+                    (click)="verHistorialCliente()">Ver historial del cliente</button>
+          </c-card-body>
+        </c-card>
+
+        <!-- ====== 2.2 FACTURA A CRÉDITO ====== -->
+        <c-card class="mb-3" *ngIf="factura as f">
+          <c-card-header class="d-flex justify-content-between align-items-center">
+            <strong>FACTURA A CRÉDITO</strong>
+            <c-badge [color]="colorEstadoFactura(f.estado)">{{ f.estado_label }}</c-badge>
+          </c-card-header>
+
+          <c-card-body>
+            <div class="row g-2 small">
+              <div class="col-12">
+                <span class="text-muted">Número:</span>
+                <span class="ms-1 fw-semibold">{{ f.numero }}</span>
+              </div>
+              <div class="col-6">
+                <span class="text-muted">Fecha:</span>
+                <span class="ms-1">{{ f.fecha }}</span>
+              </div>
+              <div class="col-6">
+                <span class="text-muted">Condición:</span>
+                <span class="ms-1">{{ f.condicion }} · {{ f.cuotas }} cuotas</span>
+              </div>
+            </div>
+
+            <hr class="my-3" />
+
+            <div class="row g-2 small">
+              <div class="col-12">
+                <span class="text-muted">Timbrado:</span>
+                <span class="ms-1 fw-semibold">{{ f.timbrado.numero || '—' }}</span>
+              </div>
+              <div class="col-12" *ngIf="f.timbrado.inicio || f.timbrado.vencimiento">
+                <span class="text-muted">Vigencia:</span>
+                <span class="ms-1">{{ f.timbrado.inicio || '—' }} a {{ f.timbrado.vencimiento || '—' }}</span>
+              </div>
+            </div>
+
+            <!-- El timbrado vencido no invalida ESTA factura: se emitió en
+                 plazo. Avisa que el próximo documento necesita otro. -->
+            <c-alert color="warning" class="py-2 small mb-0 mt-2" *ngIf="!f.timbrado.vigente">
+              El timbrado está vencido. Esta factura sigue siendo válida (se emitió dentro
+              del plazo), pero hay que habilitar un timbrado nuevo para emitir más documentos.
+            </c-alert>
+
+            <hr class="my-3" />
+
+            <div class="d-flex justify-content-between small">
+              <span>Subtotal:</span><span>Gs. {{ formatoGs(f.totales.subtotal) }}</span>
+            </div>
+            <div class="d-flex justify-content-between small" *ngIf="f.totales.iva5 > 0">
+              <span>IVA 5%:</span><span>Gs. {{ formatoGs(f.totales.iva5) }}</span>
+            </div>
+            <div class="d-flex justify-content-between small" *ngIf="f.totales.iva10 > 0">
+              <span>IVA 10%:</span><span>Gs. {{ formatoGs(f.totales.iva10) }}</span>
+            </div>
+            <div class="d-flex justify-content-between small" *ngIf="f.totales.exentas > 0">
+              <span>Exentas:</span><span>Gs. {{ formatoGs(f.totales.exentas) }}</span>
+            </div>
+            <div class="d-flex justify-content-between small">
+              <span>IVA incluido:</span><span>Gs. {{ formatoGs(f.totales.total_iva) }}</span>
+            </div>
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between fw-bold">
+              <span>TOTAL:</span><span>Gs. {{ formatoGs(f.totales.total) }}</span>
+            </div>
+
+            <hr class="my-3" />
+
+            <!-- ===== Factura electrónica (SIFEN) ===== -->
+            <div class="small">
+              <span class="text-muted">Factura electrónica:</span>
+              <c-badge class="ms-1" *ngIf="f.fe as fe" [color]="colorEstadoFe(fe.estado)">
+                {{ fe.estado_label }}
+              </c-badge>
+              <span class="ms-1 text-muted" *ngIf="!f.fe">no declarada</span>
+            </div>
+
+            <div class="small mt-2" *ngIf="f.fe as fe">
+              <div class="text-break" *ngIf="fe.cdc">
+                <span class="text-muted">CDC:</span>
+                <span class="ms-1">{{ fe.cdc }}</span>
+              </div>
+              <div class="text-muted" *ngIf="fe.aprobado">Aprobada: {{ fe.aprobado }}</div>
+              <div class="text-danger mt-1" *ngIf="fe.estado === 3 && (fe.mensaje || fe.error)">
+                {{ fe.mensaje || fe.error }}
+              </div>
+              <div class="text-muted mt-1" *ngIf="fe.estado === 1 && fe.error">
+                Último error: {{ fe.error }}
+              </div>
+              <div class="mt-1" *ngIf="fe.correo_enviado !== null">
+                <span class="text-success" *ngIf="fe.correo_enviado">
+                  Correo enviado a {{ fe.correo_detalle }}
+                </span>
+                <span class="text-danger" *ngIf="!fe.correo_enviado">
+                  El correo no se pudo enviar: {{ fe.correo_detalle }}
+                </span>
+              </div>
+            </div>
+          </c-card-body>
+
+          <c-card-footer class="d-flex flex-wrap gap-2">
+            <button cButton color="primary" variant="outline" size="sm"
+                    [disabled]="!f.pdf_disponible || descargandoFactura"
+                    [title]="f.pdf_disponible ? 'Abre el KuDE en una pestaña nueva' : 'El KuDE todavía no está disponible'"
+                    (click)="verFactura()">
+              <c-spinner size="sm" *ngIf="descargandoFactura" class="me-1"></c-spinner>
+              Ver Factura
+            </button>
+            <button cButton color="secondary" variant="outline" size="sm"
+                    *ngIf="f.pdf_disponible"
+                    [disabled]="descargandoFactura"
+                    (click)="descargarFactura()">Descargar PDF</button>
+          </c-card-footer>
+        </c-card>
+
+        <!-- ====== 2.3 ORIGEN DE LA DEUDA ====== -->
+        <c-card class="mb-3" *ngIf="origen as o">
+          <c-card-header><strong>ORIGEN DE LA DEUDA</strong></c-card-header>
+          <c-card-body>
+            <div class="small text-muted mb-3">
+              Esta cuenta nació de una venta a crédito. Los datos de cada etapa viven en
+              su propia pantalla.
+            </div>
+
+            <div class="mb-3" *ngIf="o.pedido as p">
+              <div class="small text-muted">Pedido</div>
+              <div class="fw-semibold">{{ p.numero }}</div>
+              <div class="small text-muted" *ngIf="p.creado">Creado: {{ p.creado }}</div>
+              <button cButton color="secondary" variant="outline" size="sm" class="w-100 mt-2"
+                      (click)="irAlPedido(p.ped_id)">Ver pedido</button>
+            </div>
+
+            <div *ngIf="o.solicitud as s">
+              <div class="small text-muted">Solicitud de crédito</div>
+              <div class="fw-semibold">{{ s.numero }}</div>
+              <div class="small text-muted">
+                {{ s.plazo }} cuotas
+                <span *ngIf="s.cuota_mensual">· Gs. {{ formatoGs(s.cuota_mensual) }} por mes</span>
+              </div>
+              <button cButton color="secondary" variant="outline" size="sm" class="w-100 mt-2"
+                      (click)="irALaSolicitud(s.scr_id)">Ver solicitud</button>
+            </div>
+
+            <div class="small text-muted" *ngIf="!o.pedido && !o.solicitud">
+              Sin pedido ni solicitud asociados: la factura se cargó directamente.
+            </div>
+          </c-card-body>
+        </c-card>
+      </div>
+
+      <!-- ============ COLUMNA DERECHA ============ -->
+      <div class="col-lg-8 col-xxl-9">
+
+        <!-- ====== 3.1 CRONOGRAMA DE CUOTAS (tarjeta principal) ====== -->
+        <c-card class="mb-3">
+          <c-card-header class="d-flex justify-content-between align-items-center">
+            <strong>
+              CRONOGRAMA DE CUOTAS
+              <c-spinner size="sm" *ngIf="consultando" class="ms-2"></c-spinner>
+            </strong>
+            <span class="small text-muted" *ngIf="seleccionBloqueada && !esEmitido">
+              Las cuotas las fijó el pago declarado por el cliente
+            </span>
+          </c-card-header>
+
+          <c-card-body>
+            <div class="table-responsive">
+              <table cTable small striped hover align="middle" class="mb-0">
+                <thead>
+                  <tr>
+                    <th style="width: 40px"></th>
+                    <th>N°</th><th>Vencimiento</th>
+                    <th>Productos</th>
+                    <th class="text-end">Importe</th>
+                    <th class="text-center">Estado</th>
+                    <th>Recibo</th><th>Fecha de cobro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- Las cuotas vencidas se marcan en rojo en toda la fila:
+                       es el dato que dispara la gestión de mora. -->
+                  <tr *ngFor="let q of c.cuotas"
+                      [class.table-danger]="q.vencida"
+                      [class.table-active]="cuotaActiva(q) && mostrarDetalleCuota"
+                      style="cursor: pointer"
+                      title="Ver comprobante, recibo y pago de esta cuota"
+                      (click)="consultarCuota(q)">
+                    <td>
+                      <input type="checkbox" cFormCheckInput
+                             *ngIf="q.puede_cobrar"
+                             [checked]="seleccionada(q)"
+                             [disabled]="seleccionBloqueada || (!elegible(q) && !seleccionada(q))"
+                             (click)="$event.stopPropagation()"
+                             (change)="alternar(q)" />
+                    </td>
+
+                    <td class="fw-semibold">{{ q.numero }}</td>
+                    <td [class.text-danger]="q.vencida" [class.fw-semibold]="q.vencida">
+                      {{ q.vencimiento }}
+                    </td>
+
+                    <!-- Los productos de cada cuota van DENTRO de la tabla,
+                         igual que en la pantalla del cliente. -->
+                    <td class="small">
+                      <div *ngFor="let p of q.productos">
+                        · {{ p.descripcion }}
+                        <span class="text-muted" *ngIf="p.cantidad > 1">(x{{ p.cantidad }})</span>
+                      </div>
+                      <div class="text-muted" *ngIf="!q.productos?.length">
+                        {{ q.composicion || '—' }}
+                      </div>
+                    </td>
+
+                    <td class="text-end">
+                      <div class="fw-semibold">{{ formatoGs(q.importe) }}</div>
+                      <div class="small text-muted" *ngIf="(q.productos?.length ?? 0) > 1">
+                        <div *ngFor="let p of q.productos">{{ formatoGs(p.importe) }}</div>
+                      </div>
+                    </td>
+
+                    <td class="text-center">
+                      <c-badge [color]="colorEstadoCuota(q)">{{ etiquetaEstadoCuota(q) }}</c-badge>
+                    </td>
+                    <td>
+                      <span *ngIf="q.recibo as r">
+                        {{ r.numero }}
+                        <div class="small" [class.text-warning]="r.emitido" [class.text-muted]="!r.emitido">
+                          {{ r.estado_label }}
+                        </div>
+                      </span>
+                      <span *ngIf="!q.recibo">—</span>
+                    </td>
+                    <td>{{ q.fecha_cobro || '—' }}</td>
+                  </tr>
+                  <tr *ngIf="c.cuotas.length === 0">
+                    <td colspan="8" class="text-center">Sin cuotas registradas</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2"
+                 *ngIf="!seleccionBloqueada && cuotasSeleccionables.length > 0">
+              <span class="small text-muted">
+                Las cuotas se cobran en orden, desde la más antigua.
+              </span>
+              <span class="small">
+                Seleccionado: <strong>Gs. {{ formatoGs(totalSeleccionado) }}</strong>
+              </span>
+            </div>
+          </c-card-body>
+        </c-card>
+
+        <!-- Sin cuota elegida: se espera que el usuario haga clic en una -->
+        <div class="alert alert-info py-2 small mb-3" *ngIf="!cuotaElegida">
+          Debe dar clic en una cuota para visualizar los datos.
+        </div>
+
+        <!-- Comprobante, Recibo y Pago: solo con una cuota elegida -->
+        <ng-container *ngIf="mostrarDetalleCuota">
+
+        <!-- ====== Aviso: cuota que se está viendo ====== -->
+        <div class="alert alert-info d-flex justify-content-between align-items-center py-2 mb-3"
+             *ngIf="mostrarAvisoConsulta">
+          <span>
+            Viendo comprobante, recibo y pago de la <strong>cuota N° {{ numeroConsultado }}</strong>.
+          </span>
+          <button cButton color="primary" size="sm" class="text-white"
+                  [disabled]="consultando" (click)="volverAlEnCurso()">
+            Cerrar detalle
+          </button>
+        </div>
+
+        <!-- ====== 3.2 COMPROBANTE ====== -->
+        <c-card class="mb-3" *ngIf="declaracion as d">
+          <c-card-header class="d-flex justify-content-between align-items-center">
+            <strong>COMPROBANTE</strong>
+            <span class="small text-muted">
+              {{ d.comprobantes_pendientes === 0
+                  ? 'Todos validados'
+                  : d.comprobantes_pendientes + ' sin validar' }}
+            </span>
+          </c-card-header>
+
+          <c-card-body>
+            <div class="d-flex justify-content-between small mb-3 flex-wrap gap-2">
+              <span>
+                Pago declarado el <strong>{{ d.declarado }}</strong>
+                <span class="ms-2">·
+                  {{ d.dividido ? 'Dividido en ' + d.cantidad + ' pagos' : (d.metodo || 'Pago único') }}
+                </span>
+              </span>
+              <span>Total declarado: <strong>Gs. {{ formatoGs(d.monto) }}</strong></span>
+            </div>
+
+            <div class="small text-muted mb-3">
+              Cubre las cuotas
+              <span *ngFor="let q of d.cuotas; let last = last">
+                <strong>N° {{ q.numero }}</strong>{{ last ? '' : ', ' }}
+              </span>
+              <span *ngIf="d.cuotas.length === 0">—</span>
+            </div>
+
+            <!-- Un bloque por medio: con pago dividido hay dos o más, y cada
+                 uno tiene su propio comprobante y su propio estado. -->
+            <div class="border rounded p-3 mb-3" *ngFor="let m of medios">
+
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <div class="small text-muted" *ngIf="d.dividido">PAGO {{ m.orden }}</div>
+                  <div class="fw-semibold">{{ m.metodo.descri }}</div>
+                </div>
+                <div class="text-end">
+                  <c-badge [color]="colorEstadoPago(m.estado.codigo)">{{ m.estado.descripcion }}</c-badge>
+                  <div class="small mt-1">Monto: <strong>Gs. {{ formatoGs(m.monto) }}</strong></div>
+                </div>
+              </div>
+
+              <!-- Efectivo y cheque: no hay archivo que validar acá. -->
+              <div class="small text-muted" *ngIf="!m.metodo.requcom">
+                <span *ngIf="m.cheque">
+                  Este pago se gestiona en la tarjeta <strong>Recepción de Cheque</strong>.
+                </span>
+                <span *ngIf="!m.cheque">
+                  No aplica: el monto se abona en la sucursal y ahí se entrega el recibo.
+                </span>
+              </div>
+
+              <ng-container *ngIf="m.metodo.requcom">
+
+                <div class="row g-2 small mb-2">
+                  <div class="col-md-4">
+                    <span class="text-muted">N° transacción declarado:</span>
+                    <span class="ms-1">{{ m.declarado.nro_transaccion || '—' }}</span>
+                  </div>
+                  <div class="col-md-4">
+                    <span class="text-muted">Banco / Billetera:</span>
+                    <span class="ms-1">{{ m.declarado.banco || '—' }}</span>
+                  </div>
+                  <div class="col-md-4">
+                    <span class="text-muted">Fecha declarada:</span>
+                    <span class="ms-1">{{ m.declarado.fecha || '—' }}</span>
+                  </div>
+                </div>
+
+                <div class="small mb-2" *ngIf="m.comprobante as comp">
+                  <span class="text-muted">Archivo:</span>
+                  <span class="ms-1 text-break">{{ comp.archivo }}</span>
+                  <div class="text-muted" *ngIf="comp.subido">Subido: {{ comp.subido }}</div>
+
+                  <div class="mt-2" *ngIf="comp.validado">
+                    <c-badge color="success">Validado</c-badge>
+                    <span class="ms-2 text-muted" *ngIf="comp.validacion as val">
+                      {{ val.por }} · {{ val.fecha }}
+                    </span>
+                    <div class="text-muted mt-1" *ngIf="comp.validacion?.observacion">
+                      Observación: {{ comp.validacion?.observacion }}
+                    </div>
+                  </div>
+
+                  <div class="mt-2" *ngIf="!comp.validado && !m.rechazo">
+                    <c-badge color="warning">Sin validar</c-badge>
+                  </div>
+
+                  <!-- El comprobante sigue consultable después de validarse:
+                       auditoría y reclamos. -->
+                  <div class="d-flex flex-wrap gap-2 mt-2">
+                    <button type="button" cButton color="secondary" variant="outline" size="sm"
+                            [disabled]="descargando" (click)="verComprobante(m)">Ver comprobante</button>
+                    <button type="button" cButton color="secondary" variant="outline" size="sm"
+                            [disabled]="descargando" (click)="descargarComprobante(m)">Descargar</button>
+                  </div>
+                </div>
+
+                <div class="small text-muted mb-2" *ngIf="!m.comprobante">
+                  Sin comprobante cargado.
+                </div>
+
+                <!-- ===== RECHAZADO ===== -->
+                <div *ngIf="m.rechazo as rech">
+                  <div class="small">
+                    <span class="text-muted">Motivo:</span> {{ rech.detalle || rech.motivo }}
+                  </div>
+                  <div class="small mt-2 text-muted">
+                    Esperando que el cliente declare el pago de nuevo desde "Mis Cuotas".
+                  </div>
+                </div>
+
+                <div class="text-end mt-3" *ngIf="m.puede_validar || m.puede_rechazar">
+                  <button cButton color="danger" size="sm" class="me-2 text-white"
+                          *ngIf="m.puede_rechazar"
+                          (click)="abrirRechazar(m)">Rechazar pago</button>
+                  <button cButton color="success" size="sm" class="text-white"
+                          *ngIf="m.puede_validar"
+                          (click)="abrirValidar(m)">Validar pago</button>
+                </div>
+              </ng-container>
+            </div>
+
+            <c-alert color="info" class="py-2 small mb-0" *ngIf="d.comprobantes_pendientes > 0">
+              El recibo no se emite hasta que todos los comprobantes estén validados:
+              es lo que evita dar por saldada una cuota contra un comprobante sin revisar.
+            </c-alert>
+          </c-card-body>
+        </c-card>
+
+        <!-- Sin declaración: el cobro es de mostrador. -->
+        <c-card class="mb-3" *ngIf="!declaracion">
+          <c-card-header><strong>COMPROBANTE</strong></c-card-header>
+          <c-card-body>
+            <div class="small text-muted mb-0">
+              El cliente no declaró ningún pago para esta cuenta todavía. Podés cobrar en
+              mostrador: seleccioná las cuotas en el cronograma y emití el recibo.
+            </div>
+          </c-card-body>
+        </c-card>
+
+        <!-- ====== 3.3 RECEPCIÓN DE CHEQUE ====== -->
+        <c-card class="mb-3" *ngIf="mediosCheque.length > 0">
+          <c-card-header class="d-flex justify-content-between align-items-center">
+            <strong>RECEPCIÓN DE CHEQUE</strong>
+            <span class="small text-muted">{{ contadorCheques }}</span>
+          </c-card-header>
+
+          <c-card-body>
+            <ng-container *ngFor="let m of mediosCheque">
+              <div class="border rounded p-3 mb-3" *ngIf="m.cheque as chq">
+
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div>
+                    <div class="small text-muted" *ngIf="declaracion?.dividido">PAGO {{ m.orden }}</div>
+                    <div class="fw-semibold">{{ chq.tipo_label }}</div>
+                  </div>
+                  <div class="text-end small">
+                    Monto: <strong>Gs. {{ formatoGs(m.monto) }}</strong>
+                  </div>
+                </div>
+
+                <hr class="my-2" />
+
+                <div class="small text-muted mb-2">
+                  Datos declarados por el cliente — compará contra el papel.
+                </div>
+
+                <div class="row g-2 small">
+                  <div class="col-md-6">
+                    <span class="text-muted">Banco:</span>
+                    <span class="ms-1 fw-semibold text-break">{{ chq.banco || '—' }}</span>
+                  </div>
+                  <div class="col-md-6">
+                    <span class="text-muted">N° de cheque:</span>
+                    <span class="ms-1 fw-semibold">{{ chq.nro || '—' }}</span>
+                  </div>
+                  <div class="col-md-6">
+                    <span class="text-muted">Titular:</span>
+                    <span class="ms-1 fw-semibold text-break">{{ chq.nombre || '—' }}</span>
+                  </div>
+                  <div class="col-md-6">
+                    <span class="text-muted">CI del titular:</span>
+                    <span class="ms-1 fw-semibold">{{ chq.nrodoc || '—' }}</span>
+                  </div>
+                  <div class="col-md-6" *ngIf="chq.diferido">
+                    <span class="text-muted">Fecha de cobro:</span>
+                    <span class="ms-1 fw-semibold">{{ chq.fecha_cobro || '—' }}</span>
+                  </div>
+                </div>
+
+                <c-alert color="warning" class="py-2 small mb-0 mt-2" *ngIf="chq.falta_datos">
+                  Faltan datos para confirmar la recepción. El cliente los declaró incompletos:
+                  pedile el cheque y verificalos antes de continuar.
+                </c-alert>
+
+                <hr class="my-3" />
+
+                <div>
+                  <c-badge [color]="colorEstadoCheque(chq.estado)">{{ chq.estado_label }}</c-badge>
+
+                  <span class="small ms-2" *ngIf="chq.estado === 'EN_ESPERA'"
+                        [class.text-danger]="chq.vencido"
+                        [class.fw-semibold]="chq.vencido"
+                        [class.text-muted]="!chq.vencido">
+                    <ng-container *ngIf="!chq.vencido">
+                      Entregar antes del {{ chq.vence_label }} · {{ plazoRestante(chq) }}
+                    </ng-container>
+                    <ng-container *ngIf="chq.vencido">
+                      Venció el {{ chq.vence_label }} — el papel no llegó a la sucursal
+                    </ng-container>
+                  </span>
+
+                  <div class="small text-muted mt-2" *ngIf="chq.recepcion as rec">
+                    Recibido el {{ rec.fecha }}<span *ngIf="rec.por"> · {{ rec.por }}</span>
+                    <div *ngIf="rec.observacion">Observación: {{ rec.observacion }}</div>
+                  </div>
+
+                  <div class="small mt-2" *ngIf="chq.rechazo as rech">
+                    <span class="text-muted">Motivo:</span> {{ rech.detalle || rech.motivo }}
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-3"
+                     *ngIf="chq.puede_recibir || chq.puede_rechazar">
+                  <button cButton color="danger" size="sm" class="text-white"
+                          *ngIf="chq.puede_rechazar"
+                          (click)="abrirRechazarCheque(m)">Rechazar cheque</button>
+                  <button cButton color="success" size="sm" class="text-white"
+                          *ngIf="chq.puede_recibir"
+                          (click)="abrirRecibirCheque(m)">Confirmar recepción</button>
+                </div>
+              </div>
+            </ng-container>
+
+            <c-alert color="info" class="py-2 small mb-0"
+                     *ngIf="declaracion && declaracion.cheques_recibidos < declaracion.cheques_total">
+              El recibo no se emite hasta que el cheque esté recibido en la sucursal.
+              A diferencia de un pedido, acá recibirlo no mueve stock: la mercadería ya se entregó.
+            </c-alert>
+          </c-card-body>
+        </c-card>
+
+        <!-- ====== 3.4 RECIBO ====== -->
+        <c-card class="mb-3">
+          <c-card-header class="d-flex justify-content-between align-items-center">
+            <strong>RECIBO</strong>
+            <c-badge *ngIf="recibo as r" [color]="colorEstadoRecibo(r.estado)">{{ r.estado_label }}</c-badge>
+          </c-card-header>
+
+          <c-card-body>
+            <!-- ===== Sin recibo todavía ===== -->
+            <ng-container *ngIf="!recibo">
+              <p class="small mb-2">
+                El recibo es el documento que se entrega al cliente como constancia del abono.
+                Se emite numerado y después se registra el cobro contra él.
+              </p>
+
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="small">
+                  A emitir por <strong>Gs. {{ formatoGs(totalSeleccionado) }}</strong>
+                  <span class="text-muted ms-1">({{ seleccion.size }} cuota(s) seleccionada(s))</span>
+                </span>
+                <span class="text-muted small" *ngIf="motivoRecibo">{{ motivoRecibo }}</span>
+              </div>
+            </ng-container>
+
+            <!-- ===== Recibo existente ===== -->
+            <div class="row g-2 small" *ngIf="recibo as r">
+              <div class="col-md-4">
+                <span class="text-muted">N° de recibo:</span>
+                <span class="ms-1 fw-semibold">{{ r.numero }}</span>
+              </div>
+              <div class="col-md-4">
+                <span class="text-muted">Importe:</span>
+                <span class="ms-1 fw-semibold">Gs. {{ formatoGs(r.monto) }}</span>
+              </div>
+              <div class="col-md-4">
+                <span class="text-muted">Cuotas que cubre:</span>
+                <span class="ms-1">
+                  <span *ngFor="let q of r.cuotas; let last = last">
+                    N° {{ q.numero }}{{ last ? '' : ', ' }}
+                  </span>
+                </span>
+              </div>
+              <div class="col-12">
+                <span class="text-muted">Emitido por:</span>
+                <span class="ms-1">{{ r.emision.por }} · {{ r.emision.fecha }}</span>
+              </div>
+
+              <div class="col-12" *ngIf="r.anulacion as anu">
+                <hr class="my-2" />
+                <span class="text-muted">Anulado:</span>
+                <span class="ms-1">{{ anu.por }} · {{ anu.fecha }}</span>
+                <div class="text-muted">Motivo: {{ anu.motivo }}</div>
+              </div>
+            </div>
+
+            <div class="small mt-2" *ngIf="recibo?.correo as mail">
+              <span class="text-success" *ngIf="mail.enviado">Correo enviado a {{ mail.detalle }}</span>
+              <span class="text-danger" *ngIf="!mail.enviado">
+                El correo no se pudo enviar: {{ mail.detalle }}
+              </span>
+            </div>
+
+            <c-alert color="warning" class="py-2 small mb-0 mt-3" *ngIf="esEmitido">
+              El recibo está emitido pero el cobro todavía no se registró: las cuotas siguen
+              <strong>pendientes</strong>. Registrá el cobro en la tarjeta Pago, o anulá el
+              recibo si se emitió por error.
+            </c-alert>
+          </c-card-body>
+
+          <c-card-footer class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-2">
+              <button cButton color="success" size="sm" class="text-white"
+                      *ngIf="!recibo || reciboAnulado"
+                      [disabled]="!puedeGenerar"
+                      [title]="motivoRecibo"
+                      (click)="generarRecibo()">
+                <c-spinner size="sm" *ngIf="generando" class="me-1"></c-spinner>
+                GENERAR RECIBO
+              </button>
+
+              <button cButton color="primary" variant="outline" size="sm"
+                      *ngIf="recibo?.puede_reenviar"
+                      [disabled]="descargandoRecibo"
+                      (click)="verRecibo()">
+                <c-spinner size="sm" *ngIf="descargandoRecibo" class="me-1"></c-spinner>
+                Ver recibo
+              </button>
+
+              <button cButton color="primary" variant="outline" size="sm"
+                      *ngIf="recibo?.puede_reenviar"
+                      (click)="abrirReenvioRecibo()">
+                Reenviar recibo
+              </button>
+
+              <button cButton color="danger" variant="outline" size="sm"
+                      *ngIf="recibo?.puede_anular"
+                      (click)="abrirAnular()">Anular recibo</button>
+            </div>
+
+            <div>
+              <button cButton color="primary" variant="outline" size="sm"
+                      [disabled]="descargandoFactura"
+                      (click)="verFactura()">
+                <c-spinner size="sm" *ngIf="descargandoFactura" class="me-1"></c-spinner>
+                Ver factura crédito
+              </button>
+            </div>
+          </c-card-footer>
+        </c-card>
+
+        <!-- ====== 3.5 PAGO / PAGOS ====== -->
+        <c-card class="mb-3">
+          <c-card-header class="d-flex justify-content-between align-items-center">
+            <strong>{{ declaracion?.dividido ? 'PAGOS' : 'PAGO' }}</strong>
+            <c-badge [color]="estadoPagoGeneral.color">{{ estadoPagoGeneral.texto }}</c-badge>
+          </c-card-header>
+
+          <c-card-body>
+            <div class="d-flex justify-content-between small mb-2">
+              <span>Modalidad: <strong>{{ modalidadPago }}</strong></span>
+              <span>
+                {{ recibo ? 'Total del recibo' : 'Total declarado' }}:
+                <strong>Gs. {{ formatoGs(totalPago) }}</strong>
+              </span>
+            </div>
+
+            <!-- Datos del cobro registrado: se reutiliza en cada recuadro -->
+            <ng-template #cobroTpl let-cob>
+              <div class="row g-2 small">
+                <div class="col-md-6">
+                  <span class="text-muted">Monto cobrado:</span>
+                  <span class="ms-1 fw-semibold">Gs. {{ formatoGs(recibo?.monto ?? 0) }}</span>
+                </div>
+                <div class="col-md-6">
+                  <span class="text-muted">Método de pago:</span>
+                  <span class="ms-1">{{ cob.metodo || '—' }}</span>
+                </div>
+                <div class="col-md-6">
+                  <span class="text-muted">N° transacción:</span>
+                  <span class="ms-1">{{ cob.nro_transaccion || '—' }}</span>
+                </div>
+                <div class="col-md-6">
+                  <span class="text-muted">Banco / Billetera:</span>
+                  <span class="ms-1">{{ cob.banco || '—' }}</span>
+                </div>
+                <div class="col-md-6">
+                  <span class="text-muted">Fecha del cobro:</span>
+                  <span class="ms-1">{{ cob.fecha || '—' }}</span>
+                </div>
+                <div class="col-12" *ngIf="cob.por">
+                  <span class="text-muted">Cobrado por:</span>
+                  <span class="ms-1">{{ cob.por }} · {{ cob.registrado }}</span>
+                </div>
+                <div class="col-12" *ngIf="cob.observacion">
+                  <span class="text-muted">Observación:</span>
+                  <span class="ms-1">{{ cob.observacion }}</span>
+                </div>
+              </div>
+            </ng-template>
+
+            <!-- ===== Un recuadro por medio declarado por el cliente ===== -->
+            <div class="border rounded p-3 mb-3" *ngFor="let m of medios">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <div class="small text-muted" *ngIf="declaracion?.dividido">PAGO {{ m.orden }}</div>
+                  <div class="fw-semibold">{{ m.metodo.descri }}</div>
+                </div>
+
+                <div class="text-end">
+                  <c-badge *ngIf="declaracion?.dividido" [color]="colorEstadoPago(m.estado.codigo)">
+                    {{ m.estado.descripcion }}
+                  </c-badge>
+                  <div class="small mt-1">
+                    Monto asignado: <strong>Gs. {{ formatoGs(m.monto) }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <hr class="my-2" />
+
+              <!-- Pago único: el cobro se muestra dentro del recuadro -->
+              <ng-container *ngIf="!declaracion?.dividido && recibo?.cobro as cob">
+                <ng-container *ngTemplateOutlet="cobroTpl; context: { $implicit: cob }"></ng-container>
+              </ng-container>
+
+              <!-- Sin cobrar -->
+              <div class="small text-muted" *ngIf="!recibo?.cobro">
+                <span *ngIf="!recibo && m.metodo.requcom && !m.comprobante?.validado">
+                  El cobro se habilita cuando el comprobante esté validado.
+                </span>
+                <span *ngIf="!recibo && !(m.metodo.requcom && !m.comprobante?.validado)">
+                  Falta generar el recibo: el cobro se registra contra él.
+                </span>
+                <span *ngIf="esEmitido">Sin cobro registrado.</span>
+                <span *ngIf="recibo && !esEmitido">
+                  Este recibo está anulado: no tiene cobro asociado.
+                </span>
+              </div>
+
+              <!-- Pago único: el botón va dentro del recuadro, como en Pedidos -->
+              <div class="text-end mt-3" *ngIf="!declaracion?.dividido && recibo?.puede_cobrar">
+                <button cButton color="success" size="sm" class="text-white"
+                        (click)="abrirCobro()">Registrar cobro</button>
+              </div>
+            </div>
+
+            <!-- ===== Cobro en mostrador: no hay pago declarado ===== -->
+            <div class="border rounded p-3 mb-3" *ngIf="!declaracion && recibo">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="fw-semibold">Cobro en mostrador</div>
+                <div class="text-end">
+                  <div class="small mt-1">
+                    Monto asignado: <strong>Gs. {{ formatoGs(recibo.monto) }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <hr class="my-2" />
+
+              <ng-container *ngIf="recibo.cobro as cob">
+                <ng-container *ngTemplateOutlet="cobroTpl; context: { $implicit: cob }"></ng-container>
+              </ng-container>
+
+              <div class="small text-muted" *ngIf="!recibo.cobro">
+                <span *ngIf="esEmitido">Sin cobro registrado.</span>
+                <span *ngIf="!esEmitido">Este recibo está anulado: no tiene cobro asociado.</span>
+              </div>
+
+              <div class="text-end mt-3" *ngIf="recibo.puede_cobrar">
+                <button cButton color="success" size="sm" class="text-white"
+                        (click)="abrirCobro()">Registrar cobro</button>
+              </div>
+            </div>
+
+            <!-- ===== Pago dividido: un solo cobro por el total del recibo ===== -->
+            <ng-container *ngIf="declaracion?.dividido">
+              <div class="border rounded p-3 mb-3" *ngIf="recibo?.cobro as cob">
+                <div class="fw-semibold mb-2">Cobro registrado</div>
+                <ng-container *ngTemplateOutlet="cobroTpl; context: { $implicit: cob }"></ng-container>
+              </div>
+
+              <div class="text-end mb-3" *ngIf="recibo?.puede_cobrar">
+                <button cButton color="success" size="sm" class="text-white"
+                        (click)="abrirCobro()">Registrar cobro</button>
+              </div>
+
+              <c-alert color="info" class="py-2 small mb-0">
+                Con pago dividido el cobro se registra una sola vez, por el total del recibo.
+              </c-alert>
+            </ng-container>
+
+            <!-- Nada para cobrar todavía -->
+            <div class="small text-muted" *ngIf="!declaracion && !recibo">
+              Todavía no hay un pago declarado ni un recibo para cobrar.
+            </div>
+          </c-card-body>
+        </c-card>
+
+        </ng-container>
+
+      </div>
+    </div>
+
+  </ng-container>
+</div>
+
+<!-- ====== MODALES ====== -->
+
+<app-validar-comprobante-cuota
+  [visible]="validarVisible" [medio]="medioSeleccionado"
+  (visibleChange)="validarVisible = $event"
+  (rechazar)="onPedirRechazo($event)"
+  (guardado)="onGestionado($event)"></app-validar-comprobante-cuota>
+
+<app-rechazar-pago-cuota
+  [visible]="rechazarVisible" [medio]="medioSeleccionado"
+  (visibleChange)="rechazarVisible = $event"
+  (guardado)="onGestionado($event)"></app-rechazar-pago-cuota>
+
+<app-recibir-cheque-cuota
+  [visible]="recibirChequeVisible" [medio]="medioSeleccionado"
+  (visibleChange)="recibirChequeVisible = $event"
+  (rechazar)="abrirRechazarCheque($event)"
+  (guardado)="onGestionado($event)"></app-recibir-cheque-cuota>
+
+<app-rechazar-cheque-cuota
+  [visible]="rechazarChequeVisible" [medio]="medioSeleccionado"
+  (visibleChange)="rechazarChequeVisible = $event"
+  (guardado)="onGestionado($event)"></app-rechazar-cheque-cuota>
+
+<app-registrar-cobro-cuota
+  [visible]="cobroVisible" [recibo]="recibo" [declaracion]="declaracion"
+  (visibleChange)="cobroVisible = $event"
+  (guardado)="onGestionado($event)"></app-registrar-cobro-cuota>
+
+<!-- Anular: confirmación chica, porque da de baja un documento numerado. -->
+<c-modal [visible]="anularVisible" (visibleChange)="anularVisible = $event"
+         backdrop="static" alignment="center">
+  <c-modal-header>
+    <h5 cModalTitle>Anular recibo {{ recibo?.numero }}</h5>
+    <button cButtonClose (click)="anularVisible = false"></button>
+  </c-modal-header>
+
+  <c-modal-body>
+    <p class="mb-3" *ngIf="esEmitido">
+      El recibo todavía no tiene cobro registrado, así que las cuotas no cambian:
+      sólo se da de baja el documento y podés emitir uno nuevo.
+    </p>
+    <p class="mb-3" *ngIf="!esEmitido">
+      El cobro ya está registrado. Al anular, <strong>todas</strong> las cuotas que cubre
+      este recibo vuelven a quedar pendientes y la factura deja de estar cobrada.
+    </p>
+
+    <label class="form-label small">Motivo de la anulación <span class="text-danger">*</span></label>
+    <textarea cFormControl rows="2" [(ngModel)]="motivoAnulacion" maxlength="255"
+              placeholder="El comprobante correspondía a otra operación"></textarea>
+    <div class="form-text">
+      Mínimo 5 caracteres. Queda registrado con tu usuario en el historial: el recibo no se borra.
+    </div>
+  </c-modal-body>
+
+  <c-modal-footer class="flex-wrap gap-2">
+    <button cButton color="secondary" variant="outline"
+            [disabled]="anulando" (click)="anularVisible = false">Cancelar</button>
+    <button cButton color="danger" class="text-white"
+            [disabled]="!puedeAnular" (click)="confirmarAnulacion()">
+      <c-spinner size="sm" *ngIf="anulando" class="me-1"></c-spinner>
+      Anular recibo
+    </button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal [visible]="reenvioVisible" (visibleChange)="reenvioVisible = $event"
+         backdrop="static" alignment="center">
+  <c-modal-header>
+    <h5 cModalTitle>Reenviar recibo</h5>
+    <button cButtonClose (click)="reenvioVisible = false"></button>
+  </c-modal-header>
+
+  <c-modal-body>
+    <p class="mb-3">
+      Recibo <strong>{{ recibo?.numero }}</strong>
+    </p>
+
+    <div class="mb-3">
+      <label class="form-label d-block">Enviar por</label>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" id="recCanalCorreo" name="canalReenvioRec"
+               value="CORREO" [(ngModel)]="canalReenvio" (ngModelChange)="cambiarCanalReenvio()" />
+        <label class="form-check-label" for="recCanalCorreo">Correo</label>
+      </div>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" id="recCanalWhatsapp" name="canalReenvioRec"
+               value="WHATSAPP" [(ngModel)]="canalReenvio" (ngModelChange)="cambiarCanalReenvio()" />
+        <label class="form-check-label" for="recCanalWhatsapp">WhatsApp</label>
+      </div>
+    </div>
+
+    <div class="mb-2">
+      <label class="form-label">
+        {{ canalReenvio === 'CORREO' ? 'Correo de destino' : 'Celular de destino' }}
+      </label>
+      <input type="text" class="form-control" [(ngModel)]="destinoReenvio" name="destinoReenvioRec"
+             [placeholder]="canalReenvio === 'CORREO' ? 'cliente@correo.com' : '0981 123 456'" />
+      <div class="form-text">Solo cambia el destino de este envío, el recibo no se modifica.</div>
+    </div>
+
+    <div class="small text-muted" *ngIf="canalReenvio === 'WHATSAPP'">
+      El envío por WhatsApp es asistido: descargá el PDF y abrí el chat para adjuntarlo.
+    </div>
+  </c-modal-body>
+
+  <c-modal-footer>
+    <button cButton color="secondary" class="text-white" [disabled]="reenviando"
+            (click)="reenvioVisible = false">Cancelar</button>
+
+    <ng-container *ngIf="canalReenvio === 'CORREO'">
+      <button cButton color="success" class="text-white"
+              [disabled]="reenviando || !destinoReenvio.trim()"
+              (click)="confirmarReenvio()">
+        <c-spinner size="sm" *ngIf="reenviando" class="me-1"></c-spinner>
+        Enviar recibo
+      </button>
+    </ng-container>
+
+    <ng-container *ngIf="canalReenvio === 'WHATSAPP'">
+      <button cButton color="primary" variant="outline" [disabled]="descargandoRecibo"
+              (click)="descargarRecibo()">Descargar PDF</button>
+      <button cButton color="success" class="text-white" [disabled]="!whatsappReciboUrl"
+              (click)="abrirWhatsappRecibo()">Abrir WhatsApp</button>
+    </ng-container>
+  </c-modal-footer>
+</c-modal>

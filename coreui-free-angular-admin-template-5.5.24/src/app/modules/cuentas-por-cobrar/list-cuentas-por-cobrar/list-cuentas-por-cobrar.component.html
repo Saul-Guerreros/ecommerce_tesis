@@ -1,5 +1,5 @@
 <c-card class="mb-4">
-  <c-card-header><strong>Cuentas por Cobrar</strong></c-card-header>
+  <c-card-header><strong>Cuentas a Cobrar</strong></c-card-header>
 
   <c-card-body>
     <div class="row g-2 mb-3">
@@ -50,7 +50,7 @@
           <th>Cliente</th><th>Factura</th><th>Próx. vencimiento</th>
           <th class="text-center">Cuotas cobradas</th>
           <th class="text-end">Saldo pendiente</th>
-          <th class="text-end">Acción</th>
+          <th class="text-end">Acciones</th>
         </tr>
       </thead>
       <tbody>
@@ -71,7 +71,7 @@
           <td class="text-end">{{ f.cuo_saldo | number:'1.0-2' }}</td>
           <td class="text-end">
             <button cButton size="sm" color="info" class="me-2 text-white"
-                    (click)="abrirDetalle(f)">Ver Cuotas</button>
+                    (click)="gestionar(f)">Gestionar</button>
           </td>
         </tr>
         <tr *ngIf="facturas.length === 0">
@@ -85,11 +85,3 @@
     </div>
   </c-card-body>
 </c-card>
-
-<app-detalle-cuotas-cobrar
-  [visible]="detalleVisible"
-  [factura]="facturaSeleccionada"
-  [metodos]="metodos"
-  (visibleChange)="detalleVisible = $event"
-  (cobroRegistrado)="onCobroRegistrado()">
-</app-detalle-cuotas-cobrar>
