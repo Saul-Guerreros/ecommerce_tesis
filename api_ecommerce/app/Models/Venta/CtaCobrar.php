@@ -2,16 +2,13 @@
 
 namespace App\Models\Venta;
 
+use App\Models\Pedido\EstadoPago;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-
-use Illuminate\Database\Eloquent\Relations\HasOneThrough;
-
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 /**
  * Una cuota a cobrar de una venta a credito. Espejo de CuotaCompra.
@@ -85,7 +82,7 @@ class CtaCobrar extends Model
         return $this->belongsTo(VentaCab::class, 'cco_venid', 'ven_id');
     }
 
-        /** Líneas de recibo que cubren esta cuota (activas y anuladas). */
+    /** Líneas de recibo que cubren esta cuota (activas y anuladas). */
     public function detalles(): HasMany
     {
         return $this->hasMany(ReciboDetalle::class, 'rdt_ccoid', 'cco_id');
@@ -103,7 +100,26 @@ class CtaCobrar extends Model
         )->where('rec_estado', Recibo::ESTADO_ACTIVO);
     }
 
-        /** Líneas de declaración que incluyen esta cuota. */
+    /**
+     * Recibo vivo: el cobrado o el que está EMITIDO esperando el cobro.
+     *
+     * Distinto de recibo(), que sólo devuelve el cobrado. La pantalla de
+     * gestión necesita este: mientras el recibo está emitido la cuota
+     * sigue PENDIENTE, pero ya tiene un documento abierto encima y no se
+     * puede volver a incluir en otro.
+     */
+    public function reciboVigente(): HasOneThrough
+    {
+        return $this->hasOneThrough(
+            Recibo::class, ReciboDetalle::class,
+            'rdt_ccoid', 'rec_id', 'cco_id', 'rdt_recid',
+        )
+        ->whereIn('rec_estado', [Recibo::ESTADO_EMITIDO, Recibo::ESTADO_ACTIVO])
+        ->orderByDesc('rec_id')
+        ->limit(1);
+    }
+
+    /** Líneas de declaración que incluyen esta cuota. */
     public function pagoDetalles(): HasMany
     {
         return $this->hasMany(CuotaPagoDetalle::class, 'cpd_ccoid', 'cco_id');
@@ -118,7 +134,7 @@ class CtaCobrar extends Model
         )->orderByDesc('cpa_id');
     }
 
-        /**
+    /**
      * Declaración vigente: la última que no fue rechazada. Si el cliente
      * declaró, se la rechazaron y volvió a declarar, vale la nueva.
      */
@@ -128,12 +144,12 @@ class CtaCobrar extends Model
             CuotaPago::class, CuotaPagoDetalle::class,
             'cpd_ccoid', 'cpa_id', 'cco_id', 'cpd_cpaid',
         )
-        ->whereHas('estadoPago', fn ($q) => $q->where('epa_codigo', '!=', \App\Models\Pedido\EstadoPago::RECHAZADO))
+        ->whereHas('estadoPago', fn ($q) => $q->where('epa_codigo', '!=', EstadoPago::RECHAZADO))
         ->orderByDesc('cpa_id')
         ->limit(1);
     }
 
-        /**
+    /**
      * Ultima declaracion de la cuota, sea cual sea su estado.
      *
      * Distinta de pagoVigente(), que excluye las rechazadas porque el

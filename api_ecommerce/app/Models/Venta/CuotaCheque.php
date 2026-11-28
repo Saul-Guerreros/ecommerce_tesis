@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * mismo papel y el mismo ciclo, solo que contra una factura a credito en
  * vez de contra un pedido. Duplicar los codigos abriria la puerta a que
  * las dos tablas se desincronicen.
+ *
+ * Diferencia de fondo con el cheque de un pedido: acá la mercadería ya se
+ * entregó. Recibir el papel no descuenta stock ni adelanta ningún estado
+ * del pedido; sólo habilita la emisión del recibo de la cuota.
  */
 class CuotaCheque extends Model
 {
@@ -33,6 +37,8 @@ class CuotaCheque extends Model
     protected $casts = [
         'cch_id'     => 'integer',
         'cch_cpmid'  => 'integer',
+        'cch_usurec' => 'integer',
+        'cch_mrpid'  => 'integer',
         'cch_fecobr' => 'date',
         'cch_fevcto' => 'datetime',
         'cch_frecep' => 'datetime',
@@ -68,9 +74,28 @@ class CuotaCheque extends Model
         return PagoCheque::ESTADOS[$this->cch_estado] ?? $this->cch_estado;
     }
 
+    public function esDiferido(): bool
+    {
+        return $this->cch_tipo === PagoCheque::TIPO_DIFERIDO;
+    }
+
     public function estaPendiente(): bool
     {
         return in_array($this->cch_estado, PagoCheque::PENDIENTES, true);
+    }
+
+    /**
+     * El papel llegó a la sucursal. Sigue siendo true después de
+     * acreditarse: la recepción no se deshace al cobrar.
+     */
+    public function fueRecibido(): bool
+    {
+        return in_array($this->cch_estado, PagoCheque::EN_PODER_TIENDA, true);
+    }
+
+    public function fueAcreditado(): bool
+    {
+        return $this->cch_estado === PagoCheque::ACREDITADO;
     }
 
     public function vencido(): bool
@@ -78,6 +103,21 @@ class CuotaCheque extends Model
         return $this->estaPendiente()
             && $this->cch_fevcto !== null
             && $this->cch_fevcto->isPast();
+    }
+
+    /**
+     * ¿Están los datos mínimos para confirmar la recepción? El número
+     * identifica el cheque frente al banco y la fecha de cobro dice
+     * cuándo depositarlo.
+     */
+    public function datosCompletos(): bool
+    {
+        if (blank($this->cch_banco) || blank($this->cch_nombre)
+            || blank($this->cch_nrodoc) || blank($this->cch_nro)) {
+            return false;
+        }
+
+        return !$this->esDiferido() || $this->cch_fecobr !== null;
     }
 
     /** Mismo plazo que el cheque de un pedido. */

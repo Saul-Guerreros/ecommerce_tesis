@@ -1041,67 +1041,72 @@ Route::prefix('admin/credito/solicitudes')->middleware('auth:api')->group(functi
 
 /*
 |--------------------------------------------------------------------------
-| Cuentas por Cobrar — Panel Admin
+| Cuentas a Cobrar — Panel Admin
 |--------------------------------------------------------------------------
-| Espejo de cuentas-por-pagar. Mismo orden obligatorio que en las
-| solicitudes: config y subrecursos ANTES de /{id}, porque si no Laravel
-| intentaria castear "config" o "cuotas" como un ven_id.
+| Cartera de ventas a crédito y gestión del cobro de cada cuenta.
 |
-| 'ver' alcanza para la cartera y el detalle; registrar o anular un cobro
-| exige 'cobrar', porque mueve dinero.
+| Orden obligatorio: config y subrecursos ANTES de /{venta}, porque si no
+| Laravel intentaría castear "config", "medios" o "recibos" como un ven_id.
+|
+| 'ver' alcanza para la cartera, el detalle y mirar el comprobante.
+| Verificar la evidencia, emitir el recibo y registrar o anular el cobro
+| exigen 'cobrar': quien decide sobre la plata es el mismo rol que la
+| recibe (mismo criterio que servicios.cobros.confirmar).
 */
 Route::prefix('admin/cuentas-por-cobrar')->middleware('auth:api')->group(function () {
 
     Route::get('/config', [CuentaPorCobrarController::class, 'config'])
         ->middleware('permiso:cuentas-por-cobrar.ver');
 
+    Route::get('/gestion/config', [CuentaPorCobrarController::class, 'configGestion'])
+        ->middleware('permiso:cuentas-por-cobrar.ver');
+
     Route::get('/', [CuentaPorCobrarController::class, 'index'])
         ->middleware('permiso:cuentas-por-cobrar.ver');
 
-        // Las cuotas viajan en el cuerpo, no en la URL: un recibo puede
-    // cubrir varias.
-    Route::post('/cobrar', [CuentaPorCobrarController::class, 'cobrar'])
+    // ----- Tarjeta Comprobante y Recepción de Cheque -----
+    Route::get('/medios/{medio}/comprobante', [CuentaPorCobrarController::class, 'comprobante'])
+        ->whereNumber('medio')
+        ->middleware('permiso:cuentas-por-cobrar.ver');
+
+    Route::post('/medios/{medio}/comprobante/validar', [CuentaPorCobrarController::class, 'validarComprobante'])
+        ->whereNumber('medio')
+        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:60,1']);
+
+    Route::post('/medios/{medio}/rechazar', [CuentaPorCobrarController::class, 'rechazarPago'])
+        ->whereNumber('medio')
+        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:60,1']);
+
+    Route::post('/medios/{medio}/cheque/recibir', [CuentaPorCobrarController::class, 'recibirCheque'])
+        ->whereNumber('medio')
+        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:60,1']);
+
+    Route::post('/medios/{medio}/cheque/rechazar', [CuentaPorCobrarController::class, 'rechazarCheque'])
+        ->whereNumber('medio')
+        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:60,1']);
+
+    // ----- Tarjeta Recibo y tarjeta Pago -----
+    // Las cuotas viajan en el cuerpo, no en la URL: un recibo puede cubrir varias.
+    Route::post('/recibos/generar', [CuentaPorCobrarController::class, 'generarRecibo'])
         ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
+
+    Route::post('/recibos/{recibo}/cobrar', [CuentaPorCobrarController::class, 'registrarCobro'])
+        ->whereNumber('recibo')
+        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
+
+    Route::get('recibos/{recibo}/pdf', [CuentaPorCobrarController::class, 'reciboPdf']);
+    Route::post('recibos/{recibo}/reenviar', [CuentaPorCobrarController::class, 'reenviarRecibo']);
 
     Route::patch('/recibos/{recibo}/anular', [CuentaPorCobrarController::class, 'anularCobro'])
         ->whereNumber('recibo')
         ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
 
-    // Siempre al final: captura cualquier id numerico.
-    Route::get('/{venta}', [CuentaPorCobrarController::class, 'show'])
+    // [Ver Factura] de la tarjeta Factura a crédito.
+    Route::get('/{venta}/factura', [CuentaPorCobrarController::class, 'facturaPdf'])
         ->whereNumber('venta')
         ->middleware('permiso:cuentas-por-cobrar.ver');
-});
 
-
-/*
-|--------------------------------------------------------------------------
-| Cuentas por Cobrar — Panel Admin
-|--------------------------------------------------------------------------
-| Espejo de cuentas-por-pagar. Mismo orden obligatorio que en las
-| solicitudes: config y subrecursos ANTES de /{id}, porque si no Laravel
-| intentaria castear "config" o "cuotas" como un ven_id.
-|
-| 'ver' alcanza para la cartera y el detalle; registrar o anular un cobro
-| exige 'cobrar', porque mueve dinero.
-*/
-Route::prefix('admin/cuentas-por-cobrar')->middleware('auth:api')->group(function () {
-
-    Route::get('/config', [CuentaPorCobrarController::class, 'config'])
-        ->middleware('permiso:cuentas-por-cobrar.ver');
-
-    Route::get('/', [CuentaPorCobrarController::class, 'index'])
-        ->middleware('permiso:cuentas-por-cobrar.ver');
-
-    Route::post('/cuotas/{cuota}/cobrar', [CuentaPorCobrarController::class, 'cobrar'])
-        ->whereNumber('cuota')
-        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
-
-    Route::patch('/cobros/{cobro}/anular', [CuentaPorCobrarController::class, 'anularCobro'])
-        ->whereNumber('cobro')
-        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
-
-    // Siempre al final: captura cualquier id numerico.
+    // Siempre al final: captura cualquier id numérico.
     Route::get('/{venta}', [CuentaPorCobrarController::class, 'show'])
         ->whereNumber('venta')
         ->middleware('permiso:cuentas-por-cobrar.ver');

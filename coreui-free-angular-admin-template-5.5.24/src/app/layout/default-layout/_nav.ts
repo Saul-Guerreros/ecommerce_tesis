@@ -101,7 +101,7 @@ export const navItems: INavData[] = [
     iconComponent: { name: 'cil-description' }
   },
   {
-    name: 'Cuentas por Cobrar',
+    name: 'Cuentas a Cobrar',
     url: '/cuentas-por-cobrar',
     iconComponent: { name: 'cil-dollar' }
   },
