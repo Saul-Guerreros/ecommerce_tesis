@@ -74,7 +74,13 @@ return [
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
+            // Un esquema por módulo (ver migración 2026_11_22_000001_crear_esquemas_fase1).
+            // public va primero: ahí quedan migrations, jobs, las funciones compartidas
+            // y las tablas de los módulos que aún no tienen esquema (fase 2).
+            'search_path' => env(
+                'DB_SEARCH_PATH',
+                'public,autenticacion_perfil,compras,inventario,catalogo,promociones,pedidos'
+            ),
             // Las columnas con DEFAULT CURRENT_TIMESTAMP (useCurrent) toman la
             // hora de la sesion de PostgreSQL; sin esto quedan en UTC mientras
             // Eloquent escribe en app.timezone (America/Asuncion).

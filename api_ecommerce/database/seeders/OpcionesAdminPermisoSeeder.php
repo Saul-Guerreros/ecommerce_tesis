@@ -41,7 +41,6 @@ class OpcionesAdminPermisoSeeder extends Seeder
         'cuentas-por-cobrar.cobrar',
         // Recibir plata de una cuota: mismo criterio que servicios.cobros.confirmar.
         'cuentas-por-cobrar.cobrar',
-
     ];
 
     public function run(): void

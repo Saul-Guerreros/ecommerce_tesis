@@ -2,54 +2,75 @@
 
 namespace App\Http\Resources\Venta;
 
-use App\Models\Pedido\EstadoPago;
 use App\Models\Venta\CtaCobrar;
+use App\Models\Venta\Recibo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Una cuota como la ve el cliente en "Mis Cuotas".
+ * Una cuota del cronograma, vista por el administrador.
  *
- * No expone cco_id de otras facturas ni datos internos: solo lo que el
- * cliente necesita para saber cuanto debe y que hacer.
+ * Diferencia con MiCuotaResource (la vista del cliente): acá interesa el
+ * documento (qué recibo la cubre y en qué estado está) y la habilitación
+ * de los botones del panel, no el "qué puedo hacer" del cliente.
+ *
+ * @mixin \App\Models\Venta\CtaCobrar
  */
-class MiCuotaResource extends JsonResource
+class CtaCobrarResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $pago = $this->pagoVigente;
-        $estado = $pago?->estadoPago?->epa_codigo;
+        $recibo = $this->relationLoaded('reciboVigente')
+            ? $this->reciboVigente
+            : $this->reciboVigente()->first();
 
         return [
-            'cco_id'     => (int) $this->cco_id,
-            'numero'     => (int) $this->cco_nrocuo,
+            'cco_id'  => (int) $this->cco_id,
+            'numero'  => (int) $this->cco_nrocuo,
+            'emision' => $this->cco_femisi?->format('Y-m-d'),
+
             'vencimiento' => $this->cco_vencim?->format('Y-m-d'),
-            'importe'    => round((float) $this->cco_monto, 2),
+            'importe'     => round((float) $this->cco_monto, 2),
+            'saldo'       => round((float) $this->cco_saldo, 2),
+
+            // Composición como texto plano ("A + B"). Queda como respaldo
+            // de la columna Productos: si el desglose no se pudo
+            // reconstruir, al menos se ve de qué está hecha la cuota.
             'composicion' => $this->cco_compos,
-            'estado'     => $this->cco_estado,
-            'vencida'    => $this->estaVencida(),
+
+            /**
+             * Desglose por producto de ESTA cuota. Lo inyecta el
+             * controlador con ComposicionCuotaService, igual que en la
+             * pantalla del cliente: se recalcula desde el detalle
+             * congelado de la solicitud en vez de persistirse, porque es
+             * información derivada y el dato que manda sobre la deuda
+             * sigue siendo cco_monto.
+             */
+            'productos' => $this->productos_cuota ?? [],
+
+            'estado'      => $this->cco_estado,
+            'vencida'     => $this->estaVencida(),
             'fecha_cobro' => $this->cco_feccob?->format('Y-m-d'),
 
-            // Estado de lo que el cliente declaro, si declaro algo.
-            'pago' => $pago ? [
-                'cpa_id'        => (int) $pago->cpa_id,
-                'metodo'        => $pago->metodoPago?->mpa_descri,
-                'estado'        => $estado,
-                'estado_descri' => $pago->estadoPago?->epa_descri,
-                'fecha_declarada' => $pago->cpa_fechpag?->format('Y-m-d'),
-                'tiene_comprobante' => $pago->comprobante !== null,
-                'motivo_rechazo' => $estado === EstadoPago::RECHAZADO ? [
-                    'motivo'  => $pago->motivoRechazo?->mrp_descri,
-                    'detalle' => $pago->cpa_observ,
-                ] : null,
-            ] : null,
+            // Documento que la cubre: emitido (cobro pendiente) o cobrado.
+            'recibo' => $recibo
+                ? [
+                    'rec_id'       => (int) $recibo->rec_id,
+                    'numero'       => $recibo->rec_numero,
+                    'estado'       => $recibo->rec_estado,
+                    'estado_label' => $recibo->descripcionEstado(),
+                    'emitido'      => $recibo->rec_estado === Recibo::ESTADO_EMITIDO,
+                ]
+                : null,
 
-            // Las dos acciones posibles. Las decide el backend: la pantalla
-            // las obedece, no las calcula.
-            'puede_pagar' => $this->cco_estado === CtaCobrar::ESTADO_PENDIENTE
-                && ($pago === null || $estado === EstadoPago::RECHAZADO),
-
-            'puede_reemplazar' => $estado === EstadoPago::RECHAZADO,
+            /**
+             * Elegible para entrar en un recibo nuevo. El orden
+             * consecutivo no se resuelve acá (depende del conjunto, no de
+             * la fila): lo aplica la pantalla al seleccionar y lo vuelve a
+             * validar CtaCobrarService.
+             */
+            'puede_cobrar' => $this->cco_estado === CtaCobrar::ESTADO_PENDIENTE
+                && $recibo === null,
         ];
     }
 }

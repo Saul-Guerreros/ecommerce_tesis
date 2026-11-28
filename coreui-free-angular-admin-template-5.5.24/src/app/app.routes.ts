@@ -309,7 +309,8 @@ export const routes: Routes = [
       {
         path: 'cuentas-por-cobrar',
         loadChildren: () => import('./modules/cuentas-por-cobrar/cuentas-por-cobrar.module').then(m => m.CuentasPorCobrarModule),
-        data: { title: 'Cuentas por Cobrar' },
+        canActivate: [permissionGuard('cuentas-por-cobrar.ver')],
+        data: { title: 'Cuentas a Cobrar' },
       },
 
       {

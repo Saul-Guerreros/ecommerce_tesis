@@ -1,0 +1,88 @@
+<c-modal [visible]="visible" (visibleChange)="$event ? null : cerrar()" size="lg"
+         backdrop="static" alignment="center">
+  <c-modal-header>
+    <h5 cModalTitle *ngIf="cheque as chq">
+      CONFIRMAR RECEPCIÓN — {{ chq.tipo_label }}
+    </h5>
+    <button cButtonClose (click)="cerrar()"></button>
+  </c-modal-header>
+
+  <c-modal-body *ngIf="cheque as chq">
+    <form [formGroup]="form">
+
+      <div class="small text-muted mb-2">
+        Datos declarados por el cliente. Compará cada uno contra el papel que
+        tenés en la mano antes de confirmar.
+      </div>
+
+      <div class="border rounded p-3 mb-3">
+        <div class="row g-2 small">
+          <div class="col-md-6">
+            <span class="text-muted">Banco:</span>
+            <span class="ms-1 fw-semibold text-break">{{ chq.banco || '—' }}</span>
+          </div>
+          <div class="col-md-6">
+            <span class="text-muted">N° de cheque:</span>
+            <span class="ms-1 fw-semibold">{{ chq.nro || '—' }}</span>
+          </div>
+          <div class="col-md-6">
+            <span class="text-muted">Titular:</span>
+            <span class="ms-1 fw-semibold text-break">{{ chq.nombre || '—' }}</span>
+          </div>
+          <div class="col-md-6">
+            <span class="text-muted">CI del titular:</span>
+            <span class="ms-1 fw-semibold">{{ chq.nrodoc || '—' }}</span>
+          </div>
+          <div class="col-md-6" *ngIf="chq.diferido">
+            <span class="text-muted">Fecha de cobro:</span>
+            <span class="ms-1 fw-semibold">{{ chq.fecha_cobro || '—' }}</span>
+          </div>
+          <div class="col-md-6">
+            <span class="text-muted">Monto:</span>
+            <span class="ms-1 fw-semibold">Gs. {{ formatoGs(monto) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Observación (opcional)</label>
+        <textarea cFormControl rows="2" formControlName="observacion" maxlength="255"
+                  placeholder="Recibido en caja central, lo deposita Tesorería"
+                  [class.is-invalid]="errorBackend('observacion')"></textarea>
+        <div class="invalid-feedback d-block" *ngIf="errorBackend('observacion')">
+          {{ errorBackend('observacion') }}
+        </div>
+      </div>
+
+      <c-alert color="warning" class="mb-0">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="confirmaRecepcionCheque"
+                 formControlName="confirma" />
+          <label class="form-check-label" for="confirmaRecepcionCheque">
+            Confirmo que el cheque está en la sucursal y que sus datos coinciden
+            con los declarados.
+          </label>
+        </div>
+        <p class="mb-0 mt-2 small">
+          Confirmar la recepción no registra el cobro: habilita la emisión del recibo.
+          El cobro se registra después, en la tarjeta Pago.
+        </p>
+      </c-alert>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer class="flex-wrap gap-2">
+    <button cButton color="secondary" variant="outline" (click)="cerrar()">Cancelar</button>
+
+    <button cButton color="danger" variant="outline"
+            [disabled]="guardando" (click)="pedirRechazo()">
+      Rechazar cheque
+    </button>
+
+    <button cButton color="success" class="text-white"
+            [disabled]="!puedeGuardar" (click)="confirmar()">
+      <c-spinner size="sm" *ngIf="guardando" class="me-1"></c-spinner>
+      Confirmar recepción
+    </button>
+  </c-modal-footer>
+</c-modal>

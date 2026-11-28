@@ -1,30 +1,36 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+
 import {
-  ClienteOption, CuentaPorCobrar, DetalleCuentaPorCobrar,
-  MetodoPagoOption, NuevoCobroCuota,
+  ClienteOption, CuentaCobrarDetalle, CuentaPorCobrar, FiltrosCartera, GenerarReciboPayload,
+  GestionConfig, MetodoPagoOption, RechazarChequeCuotaPayload,
+  RechazarPagoCuotaPayload, RecibirChequeCuotaPayload,
+  RegistrarCobroCuotaPayload, RespuestaGestion, TotalesCartera,
+  ValidarComprobanteCuotaPayload,
 } from '../models/cuenta-por-cobrar.model';
 import { environment } from '../../../../environments/environment';
 
-export interface FiltrosCartera {
-  search?: string;
-  cliente?: number | null;
-  estado?: string;
-  desde?: string;
-  hasta?: string;
-}
-
+/**
+ * Sin headers manuales: el token JWT lo agrega auth.interceptor.ts,
+ * registrado globalmente en app.config.ts.
+ *
+ * Todas las acciones de gestión devuelven el MISMO payload
+ * (RespuestaGestion), así la pantalla se refresca con la respuesta en
+ * lugar de volver a pedir el detalle. Evita un segundo request y, sobre
+ * todo, evita que la pantalla quede un instante mostrando datos viejos.
+ */
 @Injectable({ providedIn: 'root' })
 export class CuentasPorCobrarService {
   private apiUrl = `${environment.apiUrl}/admin/cuentas-por-cobrar`;
 
   constructor(private http: HttpClient) {}
 
+  // ---------- Cartera ----------
+
   getAll(filtros: FiltrosCartera = {}): Observable<{
     data: CuentaPorCobrar[];
-    totales: { facturas: number; saldo: number; vencidas: number };
+    totales: TotalesCartera;
   }> {
     let params = new HttpParams();
 
@@ -34,30 +40,140 @@ export class CuentasPorCobrarService {
     if (filtros.desde) params = params.set('desde', filtros.desde);
     if (filtros.hasta) params = params.set('hasta', filtros.hasta);
 
-    return this.http.get<{
-      data: CuentaPorCobrar[];
-      totales: { facturas: number; saldo: number; vencidas: number };
-    }>(this.apiUrl, { params });
+    return this.http.get<{ data: CuentaPorCobrar[]; totales: TotalesCartera }>(
+      this.apiUrl,
+      { params },
+    );
   }
 
+  /** Combos de los filtros de la cartera. */
   getConfig(): Observable<{ clientes: ClienteOption[]; metodos: MetodoPagoOption[] }> {
     return this.http.get<{ clientes: ClienteOption[]; metodos: MetodoPagoOption[] }>(
       `${this.apiUrl}/config`,
     );
   }
 
-  /** Cuotas de una factura, con su cobro activo si lo tiene. */
-  getDetalle(venId: number): Observable<DetalleCuentaPorCobrar> {
-    return this.http.get<DetalleCuentaPorCobrar>(`${this.apiUrl}/${venId}`);
+  // ---------- Gestión de la cuenta ----------
+
+  /** Catálogos de los modales: motivos por ámbito y métodos de pago. */
+  getConfigGestion(): Observable<GestionConfig> {
+    return this.http.get<GestionConfig>(`${this.apiUrl}/gestion/config`);
   }
 
-  /** Las cuotas van en el cuerpo: un recibo puede cubrir varias. */
-  registrarCobro(cobro: NuevoCobroCuota): Observable<any> {
-    return this.http.post(`${this.apiUrl}/cobrar`, cobro);
+  /** Con cuotaId las tarjetas muestran esa cuota; sin él, la operación en curso. */
+  getDetalle(venId: number, cuotaId?: number | null): Observable<{ data: CuentaCobrarDetalle }> {
+    let params = new HttpParams();
+    if (cuotaId) params = params.set('cuota', String(cuotaId));
+
+    return this.http.get<{ data: CuentaCobrarDetalle }>(`${this.apiUrl}/${venId}`, { params });
   }
 
-  /** Anula el recibo entero: todas sus cuotas vuelven a Pendiente. */
-  anularRecibo(recId: number, motivo: string): Observable<any> {
-    return this.http.patch(`${this.apiUrl}/recibos/${recId}/anular`, { rec_motanu: motivo });
+    /**
+   * KuDE de la factura a crédito, para [Ver Factura]. Como blob: la ruta
+   * exige token JWT, así que un <a href> directo daría 401.
+   */
+  facturaPdf(venId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${venId}/factura`, { responseType: 'blob' });
+  }
+
+  // ---------- 1. Tarjeta Comprobante ----------
+
+  /** Paso 1: el admin da por bueno el comprobante. No mueve plata. */
+  validarComprobante(
+    cpmId: number,
+    payload: ValidarComprobanteCuotaPayload,
+  ): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(
+      `${this.apiUrl}/medios/${cpmId}/comprobante/validar`,
+      payload,
+    );
+  }
+
+  rechazarPago(
+    cpmId: number,
+    payload: RechazarPagoCuotaPayload,
+  ): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(
+      `${this.apiUrl}/medios/${cpmId}/rechazar`,
+      payload,
+    );
+  }
+
+  /** El papel llegó a la sucursal. Acá no hay stock de por medio. */
+  recibirCheque(
+    cpmId: number,
+    payload: RecibirChequeCuotaPayload,
+  ): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(
+      `${this.apiUrl}/medios/${cpmId}/cheque/recibir`,
+      payload,
+    );
+  }
+
+  rechazarCheque(
+    cpmId: number,
+    payload: RechazarChequeCuotaPayload,
+  ): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(
+      `${this.apiUrl}/medios/${cpmId}/cheque/rechazar`,
+      payload,
+    );
+  }
+
+  /** El comprobante se trae como blob porque la ruta exige token JWT. */
+  comprobante(cpmId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/medios/${cpmId}/comprobante`, {
+      responseType: 'blob',
+    });
+  }
+
+  // ---------- 2. Tarjeta Recibo ----------
+
+  /**
+   * Paso 2: emite el recibo numerado. Las cuotas viajan en el cuerpo
+   * porque un recibo puede cubrir varias.
+   */
+  generarRecibo(payload: GenerarReciboPayload): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(`${this.apiUrl}/recibos/generar`, payload);
+  }
+
+  // ---------- 3. Tarjeta Pago ----------
+
+  /** Paso 3: entra la plata. Las cuotas quedan COBRADAS. */
+  registrarCobro(
+    recId: number,
+    payload: RegistrarCobroCuotaPayload,
+  ): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(
+      `${this.apiUrl}/recibos/${recId}/cobrar`,
+      payload,
+    );
+  }
+
+    /** PDF del recibo, como blob: la ruta exige token JWT. */
+  reciboPdf(recId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/recibos/${recId}/pdf`, { responseType: 'blob' });
+  }
+
+  reenviarRecibo(
+    recId: number,
+    canal: 'CORREO' | 'WHATSAPP',
+    destino: string | null,
+  ): Observable<RespuestaGestion> {
+    return this.http.post<RespuestaGestion>(
+      `${this.apiUrl}/recibos/${recId}/reenviar`,
+      { canal, destino },
+    );
+  }
+
+  /**
+   * Anula el recibo entero. Si ya estaba cobrado, todas sus cuotas
+   * vuelven a Pendiente.
+   */
+  anularRecibo(recId: number, motivo: string): Observable<RespuestaGestion> {
+    return this.http.patch<RespuestaGestion>(
+      `${this.apiUrl}/recibos/${recId}/anular`,
+      { rec_motanu: motivo },
+    );
   }
 }

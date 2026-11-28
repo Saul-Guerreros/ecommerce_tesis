@@ -232,9 +232,14 @@ class CuotaPagoService
     {
         $medio->loadMissing('estadoPago', 'pago');
 
-        if ($medio->estadoPago?->epa_codigo !== EstadoPago::PAGO_VERIFICAR) {
+        // Efectivo y cheque nacen PENDIENTE_PAGO: no llevan comprobante que
+        // verificar, pero el admin igual tiene que poder rechazarlos (el
+        // efectivo que nunca se abonó, el cheque que no llegó a la sucursal).
+        if (!in_array($medio->estadoPago?->epa_codigo, [
+            EstadoPago::PAGO_VERIFICAR, EstadoPago::PENDIENTE_PAGO,
+        ], true)) {
             throw ValidationException::withMessages([
-                'pago' => 'Este pago no está a la espera de verificación.',
+                'pago' => 'Este pago ya fue resuelto: no se puede rechazar.',
             ]);
         }
 
@@ -271,7 +276,15 @@ class CuotaPagoService
                 'cpm_fechver' => now(),
             ]);
 
-            $medio->comprobante?->update(['ccm_verifi' => true]);
+                        // ck_ccm_validado exige la fecha junto con la marca. Lo normal
+            // es que ya esté puesta (el recibo no se emite sin validar),
+            // pero una declaración confirmada con el flujo anterior pasaría
+            // por acá sin ella.
+            $medio->comprobante?->update([
+                'ccm_verifi'  => true,
+                'ccm_usuver'  => $medio->comprobante->ccm_usuver ?? $usuario->usu_id,
+                'ccm_fechver' => $medio->comprobante->ccm_fechver ?? now(),
+            ]);
         }
 
         $pago->update([

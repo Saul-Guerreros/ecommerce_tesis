@@ -1,0 +1,103 @@
+<c-modal [visible]="visible" (visibleChange)="$event ? null : cerrar()" size="lg"
+         backdrop="static" alignment="center" [scrollable]="true">
+  <c-modal-header>
+    <h5 cModalTitle class="text-break" *ngIf="medio">
+      VALIDAR COMPROBANTE — {{ medio.metodo.descri }}
+    </h5>
+    <button cButtonClose (click)="cerrar()"></button>
+  </c-modal-header>
+
+  <c-modal-body *ngIf="medio as m">
+    <form [formGroup]="form">
+
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-6">
+          <label class="form-label small text-muted mb-1">Método</label>
+          <div class="fw-semibold">{{ m.metodo.descri }}</div>
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label small text-muted mb-1">Monto declarado</label>
+          <div class="fw-semibold">Gs. {{ formatoGs(monto) }}</div>
+        </div>
+      </div>
+
+      <!-- Lo que el cliente declaró, para cruzarlo con el extracto. -->
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-sm-4">
+          <label class="form-label small text-muted mb-1">N° transacción</label>
+          <div>{{ m.declarado.nro_transaccion || '—' }}</div>
+        </div>
+        <div class="col-12 col-sm-4">
+          <label class="form-label small text-muted mb-1">Banco / Billetera</label>
+          <div>{{ m.declarado.banco || '—' }}</div>
+        </div>
+        <div class="col-12 col-sm-4">
+          <label class="form-label small text-muted mb-1">Fecha declarada</label>
+          <div>{{ m.declarado.fecha || '—' }}</div>
+        </div>
+      </div>
+
+      <div class="border rounded p-3 mb-3" *ngIf="m.comprobante as comp">
+        <!-- flex-wrap: en pantallas angostas los botones bajan debajo del nombre.
+             min-width:0 + text-break: un nombre de archivo largo no desborda. -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div class="flex-grow-1" style="min-width: 0;">
+            <div class="small text-muted">Comprobante cargado</div>
+            <div class="fw-semibold text-break">{{ comp.archivo }}</div>
+            <div class="small text-muted" *ngIf="comp.subido">Subido: {{ comp.subido }}</div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" cButton color="secondary" variant="outline" size="sm"
+                    [disabled]="descargando" (click)="verComprobante()">Ver comprobante</button>
+            <button type="button" cButton color="secondary" variant="outline" size="sm"
+                    [disabled]="descargando" (click)="descargarComprobante()">
+              <c-spinner size="sm" *ngIf="descargando" class="me-1"></c-spinner>
+              Descargar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Observación (opcional)</label>
+        <textarea cFormControl rows="2" formControlName="observacion" maxlength="255"
+                  placeholder="Coincide con el extracto del 18/11"
+                  [class.is-invalid]="errorBackend('observacion')"></textarea>
+        <div class="invalid-feedback d-block" *ngIf="errorBackend('observacion')">
+          {{ errorBackend('observacion') }}
+        </div>
+      </div>
+
+      <c-alert color="warning" class="mb-0">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="confirmaMontoCuota"
+                 formControlName="confirma_monto" />
+          <label class="form-check-label" for="confirmaMontoCuota">
+            Confirmo que el comprobante cubre los
+            <strong>Gs. {{ formatoGs(monto) }}</strong> declarados para este pago.
+          </label>
+        </div>
+        <p class="mb-0 mt-2 small">
+          No se aceptan pagos parciales: si el comprobante cubre menos, lo que corresponde
+          es rechazar el pago para que el cliente declare uno nuevo.
+        </p>
+      </c-alert>
+    </form>
+  </c-modal-body>
+
+  <c-modal-footer class="flex-wrap gap-2">
+    <button cButton color="secondary" variant="outline" (click)="cerrar()">Cancelar</button>
+
+    <button cButton color="danger" variant="outline"
+            [disabled]="guardando" (click)="pedirRechazo()">
+      Rechazar pago
+    </button>
+
+    <button cButton color="success" class="text-white"
+            [disabled]="!puedeGuardar" (click)="validar()">
+      <c-spinner size="sm" *ngIf="guardando" class="me-1"></c-spinner>
+      Validar pago
+    </button>
+  </c-modal-footer>
+</c-modal>
