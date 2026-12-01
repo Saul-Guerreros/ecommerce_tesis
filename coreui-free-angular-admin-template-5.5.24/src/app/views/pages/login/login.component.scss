@@ -10,7 +10,7 @@
   position: absolute;
   inset: -30px;                // sobrante para que el blur no deje bordes claros
   z-index: 0;
-  background: url('/assets/images/Fondo_Principal.jpg') center / cover no-repeat;
+  background: url('../../../../assets/images/Fondo_Principal.jpg') center / cover no-repeat;
   filter: blur(8px) brightness(0.7);
   pointer-events: none;
 }
