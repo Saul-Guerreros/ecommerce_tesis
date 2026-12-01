@@ -1,21 +1,21 @@
 .login-bg {
   position: relative;
-  overflow: hidden;              // que el blur no genere scroll
-  background-color: #0b1f3a;     // azul oscuro, combina con el logo
+  isolation: isolate;          // crea su propio contexto de capas (z-index)
+  overflow: hidden;
+  min-height: 100vh;
+  background-color: #0b1f3a;
+}
 
-  &::before {
-    content: '';
-    position: absolute;
-    inset: -40px;                // un poco más grande: el blur aclara los bordes
-    background: url('/assets/images/Fondo_Principal.jpg') center / 60% no-repeat;
-    filter: blur(8px);
-    opacity: 0.35;               // marca de agua sutil
-    z-index: 0;
-    pointer-events: none;        // no bloquea los clics
-  }
+.login-fondo {
+  position: absolute;
+  inset: -30px;                // sobrante para que el blur no deje bordes claros
+  z-index: 0;
+  background: url('/assets/images/Fondo_Principal.jpg') center / cover no-repeat;
+  filter: blur(8px) brightness(0.7);
+  pointer-events: none;
+}
 
-  > c-container {
-    position: relative;
-    z-index: 1;                  // el formulario queda encima, sin blur
-  }
+.login-bg > c-container {
+  position: relative;
+  z-index: 1;                  // formulario encima, nítido
 }
