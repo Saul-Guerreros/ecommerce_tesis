@@ -152,3 +152,8 @@
     opacity: 0;
   }
 }
+.tm-logo-header {
+  height: 46px;
+  width: auto;        /* mantiene la proporción */
+  object-fit: contain;
+}

@@ -4,6 +4,8 @@ namespace App\Models\Venta;
 
 use Illuminate\Database\Eloquent\Builder;
 use App\Models\Cliente;
+use App\Models\Credito\EstadoSolicitud;
+use App\Models\Credito\SolicitudCredito;
 use App\Models\Configuracion\Sucursal;
 use App\Models\Configuracion\Timbrado;
 use App\Models\Pedido\Pedido;
@@ -162,6 +164,32 @@ class VentaCab extends Model
     }
 
         /** Cuotas a cobrar de la factura. Vacio en una factura al contado. */
+    /**
+     * Solicitud de crédito que originó esta factura a crédito: la del pedido
+     * o, si es de servicio técnico, la solicitud CONVERTIDA del servicio.
+     */
+    public function solicitudCreditoOrigen(): ?SolicitudCredito
+    {
+        if ($this->ven_pedid) {
+            return $this->pedido?->solicitudCredito;
+        }
+
+        if (!$this->ven_sseid || !$this->esACredito()) {
+            return null;
+        }
+
+        return SolicitudCredito::where('scr_sseid', $this->ven_sseid)
+            ->whereHas('estado', fn ($q) => $q->where('esc_codigo', EstadoSolicitud::CONVERTIDA))
+            ->orderByDesc('scr_id')
+            ->first();
+    }
+
+    /** Servicio técnico facturado (NULL en facturas de pedidos). */
+    public function servicio(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Servicio\SolicitudServicio::class, 'ven_sseid', 'sse_id');
+    }
+
     public function cuotas(): HasMany
     {
         return $this->hasMany(CtaCobrar::class, 'cco_venid', 'ven_id')

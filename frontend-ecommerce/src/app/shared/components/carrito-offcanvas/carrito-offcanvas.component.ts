@@ -11,6 +11,8 @@ import { CarritoService } from '../../../core/services/carrito.service';
 import { CarritoUiService } from '../../../core/services/carrito-ui.service';
 import { AuthService } from '../../../pages/auth/service/auth.service';
 
+import { CreditoService } from '../../../core/services/credito.service';
+
 @Component({
   selector: 'app-carrito-offcanvas',
   standalone: true,
@@ -19,6 +21,7 @@ import { AuthService } from '../../../pages/auth/service/auth.service';
   styleUrl: './carrito-offcanvas.component.css',
 })
 export class CarritoOffcanvasComponent {
+  private readonly creditoService = inject(CreditoService);
 
   // ---------- Estado leído del CarritoService (patrón Observer) ----------
   items: CarritoItem[] = [];
@@ -293,6 +296,8 @@ export class CarritoOffcanvasComponent {
     this.cerrar();
 
     if (this.authService.isLoggedIn()) {
+      // Desde el carrito se financian sus productos, no un servicio técnico.
+      this.creditoService.limpiarOrigenServicio();
       this.router.navigate(['/solicitar-credito']);
       return;
     }

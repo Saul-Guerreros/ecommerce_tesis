@@ -11,6 +11,8 @@ export interface SolicitudCreditoLista {
   total: number;
   plazo: number;
   estado: { codigo: string; descripcion: string };
+  /** Qué se financia: productos del carrito o un servicio técnico. */
+  origen?: { tipo: 'PRODUCTOS' | 'SERVICIO'; canal: 'WEB' | 'MOSTRADOR'; servicio: string | null };
 }
 
 export interface SolicitudCreditoFiltros {

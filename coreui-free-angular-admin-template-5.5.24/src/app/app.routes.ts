@@ -367,6 +367,13 @@ export const routes: Routes = [
         loadChildren: () => import('./modules/solicitudes-credito/solicitudes-credito.module').then(m => m.SolicitudesCreditoModule),
         canActivate: [permissionGuard('solicitudes-credito.ver')],
       },
+      {
+        path: 'planes-credito-servicio',
+        loadComponent: () => import('./modules/credito-servicio/planes-credito-servicio/planes-credito-servicio.component')
+          .then(m => m.PlanesCreditoServicioComponent),
+        canActivate: [permissionGuard('planes-credito-servicio.gestionar')],
+        data: { title: 'Planes de crédito de servicio técnico' },
+      },
 
 	    {
         path: 'servicios/tipos-dispositivo',

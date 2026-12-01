@@ -24,7 +24,12 @@
       <span [class]="claseEstado(s.estado.codigo)">{{ s.estado.descripcion }}</span>
     </div>
     
-    <p class="uk-text-meta uk-margin-small-top uk-margin-remove-bottom">Enviada el {{ s.fecha }}</p>
+    <p class="uk-text-meta uk-margin-small-top uk-margin-remove-bottom">
+      Enviada el {{ s.fecha }}
+      <ng-container *ngIf="esServicio && s.origen?.servicio as num">
+        · Servicio técnico <a [routerLink]="['/mis-servicios', num]">{{ num }}</a>
+      </ng-container>
+    </p>
 
     <!-- Plazo que el admin otorgó al aprobar: corre mientras el cliente debe
          aceptar y completar el pedido. -->
@@ -58,12 +63,19 @@
       <p class="uk-margin-remove">
         <strong>Aceptaste las condiciones del crédito</strong> el {{ s.oferta?.fecha_aceptacion }}.
       </p>
+      <!-- Crédito de servicio técnico: no hay checkout, se firma al retirar el equipo -->
+      <p class="uk-margin-remove" *ngIf="esServicio">
+        Acercate al local antes del <strong>{{ s.oferta?.vigencia_texto }}</strong> a firmar la documentación
+        y retirar tu equipo: ahí emitimos la factura a crédito. Pasado ese plazo la solicitud se anula.
+      </p>
+      <ng-container *ngIf="!esServicio">
       <p class="uk-margin-remove">
         Tu producto sigue reservado. Completá la entrega y la facturación para generar tu pedido
         antes del <strong>{{ s.oferta?.vigencia_texto }}</strong>; pasado ese plazo la solicitud se anula y se libera el stock.
       </p>
       <a class="uk-button uk-button-primary uk-margin-small-top"
          [routerLink]="['/checkout-credito', s.scr_id]">Continuar con la entrega</a>
+      </ng-container>
     </div>
 
     <div *ngIf="vista === 'plazo_vencido'" class="uk-alert uk-alert-warning">
@@ -75,7 +87,8 @@
     </div>
 
     <div *ngIf="vista === 'convertida'" class="uk-alert uk-alert-success">
-      <p class="uk-margin-remove"><strong>Tu pedido ya fue generado.</strong></p>
+      <p class="uk-margin-remove" *ngIf="esServicio"><strong>La factura a crédito de tu servicio ya fue emitida.</strong></p>
+      <p class="uk-margin-remove" *ngIf="!esServicio"><strong>Tu pedido ya fue generado.</strong></p>
       <p class="uk-margin-remove" *ngIf="s.pedido as pedido">
         Número de pedido: <strong>{{ pedido.numero }}</strong>.
         <a [routerLink]="['/mis-pedidos', pedido.numero]">Ver mi pedido</a>
@@ -123,11 +136,11 @@
 
     <!-- ============ PRODUCTOS Y PLANES (todos los estados) ============ -->
     <div class="uk-card uk-card-default uk-card-body uk-margin">
-      <h5 class="scd-titulo">PRODUCTOS Y PLANES</h5>
+      <h5 class="scd-titulo">{{ esServicio ? 'SERVICIO Y PLAN' : 'PRODUCTOS Y PLANES' }}</h5>
 
       <div class="scd-prod-row scd-prod-header uk-visible@s">
         <div class="scd-prod-img-col"></div>
-        <div>Producto</div>
+        <div>{{ esServicio ? 'Servicio' : 'Producto' }}</div>
         <div class="scd-prod-col-der">Precio<br>Contado</div>
         <div class="scd-prod-col-der">Cantidad</div>
         <div class="scd-prod-col-der">Plan de cuotas</div>
@@ -139,7 +152,13 @@
           <div class="scd-prod-row">
 
             <div class="scd-prod-img-col">
-              <img class="scd-prod-img" [src]="resolverImagen(item.producto?.imagen)" [alt]="tituloItem(item)">
+              <!-- Sin foto (servicio técnico o producto sin imagen): ícono en vez de una imagen rota -->
+              <img *ngIf="item.producto?.imagen; else sinImagen" class="scd-prod-img"
+                   [src]="resolverImagen(item.producto?.imagen)" [alt]="tituloItem(item)">
+              <ng-template #sinImagen>
+                <span class="scd-prod-img scd-prod-icono"
+                      [attr.uk-icon]="'icon: ' + (item.scd_prdid ? 'image' : 'cog') + '; ratio: 1.6'"></span>
+              </ng-template>
             </div>
 
             <div>
@@ -211,7 +230,7 @@
 
       <label class="scd-check">
         <input class="uk-checkbox" type="checkbox" [(ngModel)]="aceptaFirma" [disabled]="enviando">
-        <span>Me comprometo a firmar la documentación al recibir el producto</span>
+        <span>Me comprometo a firmar la documentación al {{ esServicio ? 'retirar el equipo' : 'recibir el producto' }}</span>
       </label>
 
       <div class="scd-acciones" *ngIf="!confirmandoRechazo">

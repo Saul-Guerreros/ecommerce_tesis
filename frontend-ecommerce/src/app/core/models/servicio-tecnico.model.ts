@@ -131,6 +131,8 @@ export interface PagoServicioBloque {
   cheque: PlazoChequeServicio | null;
   saldo: number;
   pagable: boolean;
+  /** Crédito en curso o factura a crédito: el saldo no se paga con pagos del servicio. */
+  financiado?: boolean;
   anticipo: AnticipoWeb;
   pagos: PagoServicioCliente[];
 

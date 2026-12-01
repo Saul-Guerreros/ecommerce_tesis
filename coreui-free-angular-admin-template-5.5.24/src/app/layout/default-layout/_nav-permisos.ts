@@ -18,6 +18,7 @@ export const PERMISO_POR_RUTA: Record<string, string> = {
   '/chatbot/informacion': 'chatbot.gestionar',
   '/resenas': 'resenas.gestionar',
   '/pedidos': 'pedidos.ver',
+  '/planes-credito-servicio': 'planes-credito-servicio.gestionar',
   '/facturas-venta': 'facturas-venta.ver',
   '/notas-credito-venta': 'notas-credito-venta.ver',
   '/proveedores': 'proveedores.ver',

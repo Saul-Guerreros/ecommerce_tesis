@@ -20,7 +20,7 @@
                 Pago de {{ cuotas.length }} cuota{{ cuotas.length === 1 ? '' : 's' }}
               </h4>
               <p class="uk-text-meta uk-margin-remove-top">
-                Pedido Nº {{ numero }} · Factura {{ facturaNumero }}
+                {{ etiquetaCuenta(numero) }} {{ numero }} · Factura {{ facturaNumero }}
               </p>
             </div>
             <div class="uk-text-right">

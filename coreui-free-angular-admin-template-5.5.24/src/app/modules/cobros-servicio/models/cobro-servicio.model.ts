@@ -68,6 +68,8 @@ export interface ResumenPagoServicio {
   comprometido: number;
   saldo: number;
   admite_pagos: boolean;
+  /** Crédito en curso o factura a crédito (el saldo no lleva medios de pago). */
+  financiado?: boolean;
 }
 
 export interface ChequeServicio {
@@ -112,6 +114,8 @@ export interface AccionesCobro {
   tope_anticipo: number | null;
   generar_anticipo: boolean;
   generar_factura: boolean;
+  /** Crédito de servicio aceptado: la factura se emite desde la sección Crédito. */
+  generar_factura_credito?: boolean;
   saldo_por_declarar: number;
   declarar_medios: boolean;
   cobrar_entregar: boolean;

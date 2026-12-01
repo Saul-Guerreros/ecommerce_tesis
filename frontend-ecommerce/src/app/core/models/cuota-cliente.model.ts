@@ -75,6 +75,7 @@ export interface FacturaCuotas {
 export interface MisCuotasRespuesta {
   /** false mientras el pedido no tenga factura a crédito: solo el aviso. */
   facturado: boolean;
+  origen?: 'PEDIDO' | 'SERVICIO';
   pedido: { numero: string; creado: string | null };
   resumen_compra: ResumenCompraCuotas;
   facturacion: FacturacionCuotas | null;
@@ -98,7 +99,9 @@ export interface MetodoPagoCuota {
 
 /** Una fila del listado /mis-cuotas: una compra a crédito ya facturada. */
 export interface CompraConCuotas {
+  /** Número de la cuenta: PED-... o SS-... (servicio técnico). */
   ped_numero: string;
+  origen?: 'PEDIDO' | 'SERVICIO';
   factura_numero: string;
   factura_fecha: string | null;
   total: number;

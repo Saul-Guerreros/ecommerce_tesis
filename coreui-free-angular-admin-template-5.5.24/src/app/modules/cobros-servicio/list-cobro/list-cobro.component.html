@@ -39,6 +39,33 @@
       <div class="col-md-2"><input cFormControl type="date" [(ngModel)]="filtros.hasta" (ngModelChange)="cargar()" title="Hasta" /></div>
     </div>
 
+    <!-- Créditos de servicio en curso: no tienen pagos declarados, por eso no salen en la tabla -->
+    <div class="border rounded p-2 mb-3" *ngIf="creditos.length > 0">
+      <div class="fw-semibold small mb-2">Créditos de servicio en curso ({{ creditos.length }})</div>
+      <div class="table-responsive">
+        <table cTable small class="mb-0">
+          <thead>
+            <tr><th>Solicitud</th><th>Cliente</th><th>Crédito</th><th class="text-end">Total financiado</th><th>Estado</th><th>Próximo paso</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of creditos">
+              <td class="text-nowrap"><strong>{{ c.servicio.sse_numero }}</strong>
+                <div class="small text-muted">{{ c.servicio.estado }}<span *ngIf="c.servicio.sucursal"> · {{ c.servicio.sucursal }}</span></div></td>
+              <td>{{ c.servicio.cliente }}<div class="small text-muted">C.I. {{ c.servicio.cedula || '—' }}</div></td>
+              <td class="small text-nowrap">{{ c.numero }} · {{ c.plazo }} cuotas
+                <div class="text-muted">{{ c.canal === 'MOSTRADOR' ? 'Cargada en el local' : 'Pedida por la web' }}</div></td>
+              <td class="text-end text-nowrap">Gs. {{ formatoGs(c.total) }}</td>
+              <td><c-badge [color]="colorCredito(c.estado)">{{ c.estado_desc }}</c-badge></td>
+              <td class="small">{{ accionCredito(c.estado) }}</td>
+              <td class="text-end">
+                <button cButton size="sm" color="primary" class="text-white" (click)="gestionarCredito(c)">Gestionar</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="text-muted small mb-2" *ngIf="!cargando">{{ total }} resultado(s) encontrado(s)</div>
     <div class="text-center py-4" *ngIf="cargando"><c-spinner color="primary"></c-spinner></div>
 

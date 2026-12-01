@@ -24,7 +24,7 @@
 
       <div class="mc-fila-top">
         <div>
-          <strong>Pedido Nº {{ c.ped_numero }}</strong>
+          <strong>{{ etiquetaCuenta(c.ped_numero) }} {{ c.ped_numero }}</strong>
           <div class="uk-text-meta uk-text-small">
             Factura {{ c.factura_numero }}
             <ng-container *ngIf="c.factura_fecha">

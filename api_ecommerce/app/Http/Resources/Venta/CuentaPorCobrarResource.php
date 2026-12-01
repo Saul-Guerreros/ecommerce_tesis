@@ -23,6 +23,12 @@ class CuentaPorCobrarResource extends JsonResource
             'ven_fchaem'     => $this->ven_fchaem,
             'ven_total'      => round((float) $this->ven_total, 2),
 
+            // De dónde viene la deuda: pedido a crédito o servicio técnico financiado.
+            'origen'         => $this->ven_sseid ? 'SERVICIO' : 'PEDIDO',
+            'origen_numero'  => $this->ven_sseid
+                ? $this->whenLoaded('servicio', fn () => $this->servicio?->sse_numero)
+                : $this->whenLoaded('pedido', fn () => $this->pedido?->ped_numero),
+
             'cuo_total'      => (int) $this->cco_total,
             'cuo_pendientes' => (int) $this->cco_pendientes,
             'cuo_saldo'      => round((float) $this->cco_saldo, 2),

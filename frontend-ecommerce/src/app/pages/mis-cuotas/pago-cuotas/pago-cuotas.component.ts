@@ -9,7 +9,7 @@ import {
 import {
   CuotaAPagar, RegistrarPagoCuotasRequest, SucursalCuotas,
 } from '../../../core/models/cuota-pago.model';
-import { MisCuotasService } from '../../../core/services/mis-cuotas.service';
+import { MisCuotasService, esServicio, etiquetaCuenta } from '../../../core/services/mis-cuotas.service';
 import { ChequeFormComponent, chequeCompleto, chequeVacio } from '../../checkout/cheque-form/cheque-form.component';
 import { PagoDivididoComponent } from '../../checkout/pago-dividido/pago-dividido.component';
 
@@ -39,6 +39,10 @@ import { PagoDivididoComponent } from '../../checkout/pago-dividido/pago-dividid
   styleUrl: './pago-cuotas.component.css',
 })
 export class PagoCuotasComponent implements OnInit, OnDestroy {
+  /** Pedido o servicio técnico: mismas pantallas, distinto nombre. */
+  readonly etiquetaCuenta = etiquetaCuenta;
+  readonly esServicio = esServicio;
+
   /** Segundos que permanece visible el aviso de "cheque no disponible". */
   private static readonly SEGUNDOS_AVISO_CHEQUE = 5;
 

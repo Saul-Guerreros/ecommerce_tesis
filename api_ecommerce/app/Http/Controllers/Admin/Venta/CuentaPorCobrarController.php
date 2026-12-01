@@ -126,6 +126,13 @@ class CuentaPorCobrarController extends Controller
             $base->where('ven_cliid', $request->cliente);
         }
 
+        // Origen de la deuda: pedido a crédito o servicio técnico financiado.
+        match ($request->query('origen')) {
+            'PEDIDO'   => $base->whereNull('ven_sseid'),
+            'SERVICIO' => $base->whereNotNull('ven_sseid'),
+            default    => null,
+        };
+
         if ($request->filled('search')) {
             $search = '%' . strtolower($request->search) . '%';
 
@@ -175,7 +182,7 @@ class CuentaPorCobrarController extends Controller
             ->withMin(['cuotas as cco_proxvencim' => $pendiente], 'cco_vencim')
             // Nombre y documento del cliente salen de su ficha cuando la factura
             // no guardó el dato: se carga de una vez para no consultar fila por fila.
-            ->with('cliente.persona')
+            ->with(['cliente.persona', 'pedido:ped_id,ped_numero', 'servicio:sse_id,sse_numero'])
             // Las que no vencen nada van al final de la lista.
             ->orderByRaw("{$proxVenc} ASC NULLS LAST", [$estadoPend])
             ->orderByDesc('ven_id')
@@ -597,7 +604,7 @@ class CuentaPorCobrarController extends Controller
 
         // Desglose por producto de cada cuota, igual que en "Mis Cuotas":
         // se inyecta en el modelo y CtaCobrarResource lo lee de ahí.
-        $desglose = $this->composicion->porCuota($factura->pedido?->solicitudCredito);
+        $desglose = $this->composicion->porCuota($factura->solicitudCreditoOrigen());
 
         $factura->cuotas->each(fn (CtaCobrar $c) => $c->setAttribute(
             'productos_cuota',

@@ -5,7 +5,7 @@ import { Router, RouterModule } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { CarritoItem } from '../../../core/models/carrito.model';
 import {
-  ConfigConfirmacionResponse, ResumenCredito, SolicitudLaboral, SolicitudPersonal, SolicitudReferencia,
+  ConfigConfirmacionResponse, ResumenCredito, ServicioFinanciado, SolicitudLaboral, SolicitudPersonal, SolicitudReferencia,
 } from '../../../core/models/credito.model';
 import { CarritoService } from '../../../core/services/carrito.service';
 import { CreditoService } from '../../../core/services/credito.service';
@@ -31,6 +31,8 @@ export class PasoConfirmacionCreditoComponent implements OnInit {
   referencias: SolicitudReferencia[] = [];
   resumen!: ResumenCredito;
   items: CarritoItem[] = [];
+  /** Crédito de servicio técnico: el servicio que se financia (null = carrito). */
+  servicio: ServicioFinanciado | null = null;
 
   declaracion = false;
 
@@ -58,6 +60,7 @@ export class PasoConfirmacionCreditoComponent implements OnInit {
         this.referencias = resp.referencias;
         this.resumen = resp.resumen;
         this.items = resp.items;
+        this.servicio = resp.servicio ?? null;
         this.cargando = false;
       },
       error: (err) => {
@@ -143,6 +146,8 @@ export class PasoConfirmacionCreditoComponent implements OnInit {
       next: (resp) => {
         this.generando = false;
         this.creditoService.reiniciar();
+        // El wizard vuelve a quedar para el carrito.
+        this.creditoService.limpiarOrigenServicio();
 
         // El backend ya vació car_modpag='credito' en la misma
         // transacción; se re-sincroniza el estado local del carrito en

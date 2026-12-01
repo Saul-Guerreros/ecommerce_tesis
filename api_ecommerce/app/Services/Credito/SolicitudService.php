@@ -92,69 +92,24 @@ class SolicitudService
             // administrador evalue una solicitud incumplible.
             $deposito = $this->stock->reservar($items);
 
-            $solicitud = SolicitudCredito::create([
-                'scr_cliid' => $cliente->cli_id,
-                'scr_usuid' => $usuario->usu_id,
-                'scr_escid' => EstadoSolicitud::porCodigo(EstadoSolicitud::PENDIENTE)->esc_id,
-
-                'scr_cedula' => $personal['scr_cedula'],
-                'scr_nombre' => $personal['scr_nombre'],
-                'scr_apelli' => $personal['scr_apelli'],
-                'scr_fechna' => $personal['scr_fechna'],
-                'scr_celula' => $personal['scr_celula'],
-                'scr_email'  => $personal['scr_email'],
-
-                'scr_ciuid'   => $personal['scr_ciuid'],
-                'scr_barrio'  => $personal['scr_barrio'],
-                'scr_calle'   => $personal['scr_calle'],
-                'scr_nrocasa' => $personal['scr_nrocasa'] ?? null,
-                'scr_referen' => $personal['scr_referen'] ?? null,
-
-                'scr_estciv' => $personal['scr_estciv'],
-                'scr_tprid'  => $personal['scr_tprid'],
-                'scr_proid'  => $personal['scr_proid'],
-                'scr_tipviv' => $personal['scr_tipviv'],
-                'scr_sertit' => $personal['scr_sertit'] ?? null,
-                'scr_relsti' => $personal['scr_relsti'] ?? null,
-
-                'scr_empres' => $laboral['scr_empres'],
-                'scr_dirlab' => $laboral['scr_dirlab'],
-                'scr_tellab' => $laboral['scr_tellab'],
-                'scr_cargo'  => $laboral['scr_cargo'],
-                'scr_ingres' => $laboral['scr_ingres'],
-                'scr_fecing' => $laboral['scr_fecing'],
-
-                'scr_toncon' => $resumen['total_contado'],
-                'scr_recfin' => $resumen['recargo'],
-                'scr_total'  => $resumen['total'],
-                'scr_impues' => $resumen['impuestos'],
-                'scr_plazo'  => $resumen['plazo'],
-                'scr_cuomen' => $resumen['cuota_mensual'],
-
-                'scr_declar' => true,
-
-                // NULL si ningun item controlaba stock: no hay reserva
-                // que liberar despues.
-                'scr_depid'  => $deposito?->dpo_id,
-                'scr_fecres' => $deposito ? now() : null,
-            ]);
-
-            // Numeración correlativa a partir del id real, mismo criterio
-            // que PedidoService con ped_numero.
-            $solicitud->update(['scr_numero' => SolicitudCredito::numeroPara($solicitud->scr_id)]);
+            $solicitud = $this->crearSolicitud(
+                personal: $personal,
+                laboral: $laboral,
+                referencias: $temporal->stm_refere,
+                clienteId: $cliente->cli_id,
+                usuarioId: $usuario->usu_id,
+                resumen: $resumen,
+                extra: [
+                    // NULL si ningun item controlaba stock: no hay reserva
+                    // que liberar despues.
+                    'scr_depid'  => $deposito?->dpo_id,
+                    'scr_fecres' => $deposito ? now() : null,
+                ],
+                observacion: 'Solicitud generada por el cliente.',
+                registradaPor: $usuario->usu_id,
+            );
 
             $this->crearDetalle($solicitud, $items);
-            $this->crearReferencias($solicitud, $temporal->stm_refere);
-
-            // Primera linea de la bitacora. Desde acá la escribe
-            // GestionSolicitudService en cada transicion.
-            SolicitudCreditoHistorial::create([
-                'sch_scrid'  => $solicitud->scr_id,
-                'sch_escant' => null,
-                'sch_escnue' => $solicitud->scr_escid,
-                'sch_usuid'  => $usuario->usu_id,
-                'sch_observ' => 'Solicitud generada por el cliente.',
-            ]);
 
             // Solo se vacía la modalidad crédito: el carrito al contado
             // (si lo hay) queda intacto, mismo criterio inverso al que ya
@@ -167,6 +122,89 @@ class SolicitudService
 
             return $solicitud->fresh();
         });
+    }
+
+    /**
+     * Crea la cabecera de la solicitud con los datos del wizard (personal,
+     * laboral y referencias), le asigna número y escribe la primera línea
+     * de la bitácora. NO crea el detalle: cada origen (carrito o servicio
+     * técnico) arma sus propias líneas.
+     *
+     * Debe llamarse dentro de una transacción.
+     *
+     * @param array $resumen claves total_contado, recargo, total, impuestos, plazo, cuota_mensual
+     * @param array $extra   columnas propias del origen (reserva de stock, scr_sseid, scr_canal...)
+     */
+    public function crearSolicitud(
+        array $personal,
+        array $laboral,
+        array $referencias,
+        int $clienteId,
+        ?int $usuarioId,
+        array $resumen,
+        array $extra,
+        string $observacion,
+        ?int $registradaPor,
+    ): SolicitudCredito {
+        $solicitud = SolicitudCredito::create([
+            'scr_cliid' => $clienteId,
+            'scr_usuid' => $usuarioId,
+            'scr_escid' => EstadoSolicitud::porCodigo(EstadoSolicitud::PENDIENTE)->esc_id,
+
+            'scr_cedula' => $personal['scr_cedula'],
+            'scr_nombre' => $personal['scr_nombre'],
+            'scr_apelli' => $personal['scr_apelli'],
+            'scr_fechna' => $personal['scr_fechna'],
+            'scr_celula' => $personal['scr_celula'],
+            'scr_email'  => $personal['scr_email'] ?? null,
+
+            'scr_ciuid'   => $personal['scr_ciuid'],
+            'scr_barrio'  => $personal['scr_barrio'],
+            'scr_calle'   => $personal['scr_calle'],
+            'scr_nrocasa' => $personal['scr_nrocasa'] ?? null,
+            'scr_referen' => $personal['scr_referen'] ?? null,
+
+            'scr_estciv' => $personal['scr_estciv'],
+            'scr_tprid'  => $personal['scr_tprid'],
+            'scr_proid'  => $personal['scr_proid'],
+            'scr_tipviv' => $personal['scr_tipviv'],
+            'scr_sertit' => $personal['scr_sertit'] ?? null,
+            'scr_relsti' => $personal['scr_relsti'] ?? null,
+
+            'scr_empres' => $laboral['scr_empres'],
+            'scr_dirlab' => $laboral['scr_dirlab'],
+            'scr_tellab' => $laboral['scr_tellab'],
+            'scr_cargo'  => $laboral['scr_cargo'],
+            'scr_ingres' => $laboral['scr_ingres'],
+            'scr_fecing' => $laboral['scr_fecing'],
+
+            'scr_toncon' => $resumen['total_contado'],
+            'scr_recfin' => $resumen['recargo'],
+            'scr_total'  => $resumen['total'],
+            'scr_impues' => $resumen['impuestos'],
+            'scr_plazo'  => $resumen['plazo'],
+            'scr_cuomen' => $resumen['cuota_mensual'],
+
+            'scr_declar' => true,
+        ] + $extra);
+
+        // Numeración correlativa a partir del id real, mismo criterio
+        // que PedidoService con ped_numero.
+        $solicitud->update(['scr_numero' => SolicitudCredito::numeroPara($solicitud->scr_id)]);
+
+        $this->crearReferencias($solicitud, $referencias);
+
+        // Primera linea de la bitacora. Desde acá la escribe
+        // GestionSolicitudService en cada transicion.
+        SolicitudCreditoHistorial::create([
+            'sch_scrid'  => $solicitud->scr_id,
+            'sch_escant' => null,
+            'sch_escnue' => $solicitud->scr_escid,
+            'sch_usuid'  => $registradaPor,
+            'sch_observ' => $observacion,
+        ]);
+
+        return $solicitud;
     }
 
         /**
@@ -204,7 +242,7 @@ class SolicitudService
      * Validacion final, dentro de la transaccion de generar().
      * lockForUpdate() es lo que hace real el limite ante un doble clic.
      */
-    private function exigirSinSolicitudEnCurso(int $clienteId): void
+    public function exigirSinSolicitudEnCurso(int $clienteId): void
     {
         $enCurso = $this->enCursoDelCliente($clienteId)->lockForUpdate()->first();
 

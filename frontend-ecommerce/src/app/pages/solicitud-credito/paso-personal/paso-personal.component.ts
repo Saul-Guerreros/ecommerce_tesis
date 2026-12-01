@@ -268,7 +268,8 @@ export class PasoPersonalComponent implements OnInit {
       this.subPaso--;
       return;
     }
-    this.router.navigate(['/carrito-de-compra']);
+    const servicio = this.creditoService.origenServicio();
+    this.router.navigate(servicio ? ['/mis-servicios', servicio.numero] : ['/carrito-de-compra']);
   }
 
   // ---------- Modo edición (desde Confirmación) ----------

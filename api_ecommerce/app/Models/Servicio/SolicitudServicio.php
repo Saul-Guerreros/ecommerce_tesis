@@ -3,6 +3,8 @@
 namespace App\Models\Servicio;
 
 use App\Models\Cliente;
+use App\Models\Credito\EstadoSolicitud;
+use App\Models\Credito\SolicitudCredito;
 use App\Models\Configuracion\Sucursal;
 use App\Models\Direccion;
 use App\Models\Pedido\DetallePedido;
@@ -194,6 +196,30 @@ class SolicitudServicio extends Model
     }
 
     /** Facturas anuladas (final y anticipo): se muestran para trazabilidad. */
+    /** Solicitudes de crédito que financian este servicio (historial completo). */
+    public function solicitudesCredito(): HasMany
+    {
+        return $this->hasMany(SolicitudCredito::class, 'scr_sseid', 'sse_id')->orderByDesc('scr_id');
+    }
+
+    /**
+     * Solicitud de crédito "viva" del servicio: recibida, en evaluación,
+     * aprobada o aceptada. Mientras exista, el servicio no se cobra al
+     * contado ni admite otra solicitud. NULL si no hay ninguna.
+     */
+    public function creditoEnCurso(): ?SolicitudCredito
+    {
+        return $this->solicitudesCredito()
+            ->whereHas('estado', fn ($q) => $q->whereIn('esc_codigo', [
+                EstadoSolicitud::PENDIENTE,
+                EstadoSolicitud::EN_REVISION,
+                EstadoSolicitud::APROBADA,
+                EstadoSolicitud::ACEPTADA,
+            ]))
+            ->with('estado')
+            ->first();
+    }
+
     public function facturasAnuladas(): HasMany
     {
         return $this->hasMany(VentaCab::class, 'ven_sseid', 'sse_id')

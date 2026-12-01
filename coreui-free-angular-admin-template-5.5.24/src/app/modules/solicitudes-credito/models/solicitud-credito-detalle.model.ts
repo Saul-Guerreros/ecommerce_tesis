@@ -69,6 +69,8 @@ export interface PlanDisponible {
 export interface SolicitudCreditoDetalle {
   scr_id: number;
   numero: string;
+  /** Qué se financia: productos del carrito o un servicio técnico. */
+  origen?: { tipo: 'PRODUCTOS' | 'SERVICIO'; canal: 'WEB' | 'MOSTRADOR'; servicio: string | null };
 
   /** Bloques heredados del Resource del cliente. Tipado laxo a propósito:
    *  el detalle los muestra tal cual, sin lógica sobre cada campo. */
@@ -114,6 +116,8 @@ export interface SolicitudCreditoDetalle {
     puede_tomar: boolean;
     puede_decidir: boolean;
     puede_editar: boolean;
+    /** Crédito de servicio con oferta vigente: el cliente responde firmando en el local. */
+    puede_responder_mostrador?: boolean;
   };
 }
 

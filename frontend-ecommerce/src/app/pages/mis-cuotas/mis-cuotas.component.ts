@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { CompraConCuotas } from '../../core/models/cuota-cliente.model';
-import { MisCuotasService } from '../../core/services/mis-cuotas.service';
+import { MisCuotasService, esServicio, etiquetaCuenta } from '../../core/services/mis-cuotas.service';
 
 /**
  * "Mis Cuotas": sección propia, hermana de "Mis Pedidos" y de "Mis
@@ -21,6 +21,10 @@ import { MisCuotasService } from '../../core/services/mis-cuotas.service';
   styleUrl: './mis-cuotas.component.css',
 })
 export class MisCuotasComponent implements OnInit {
+  /** Pedido o servicio técnico: mismas pantallas, distinto nombre. */
+  readonly etiquetaCuenta = etiquetaCuenta;
+  readonly esServicio = esServicio;
+
   compras: CompraConCuotas[] = [];
   cargando = true;
 

@@ -31,6 +31,13 @@ class SolicitudCreditoResource extends JsonResource
             'fecha'      => $this->scr_creado?->format('d/m/Y H:i'),
             'scr_declar' => (bool) $this->scr_declar,
 
+            // Qué se financia: productos del carrito o un servicio técnico.
+            'origen' => [
+                'tipo'     => $this->scr_sseid ? 'SERVICIO' : 'PRODUCTOS',
+                'canal'    => $this->scr_canal ?? 'WEB',
+                'servicio' => $this->scr_sseid ? $this->servicio?->sse_numero : null,
+            ],
+
             'estado' => [
                 'codigo'      => $this->estado?->esc_codigo,
                 'descripcion' => $this->estado?->esc_descri,

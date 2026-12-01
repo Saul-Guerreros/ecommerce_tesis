@@ -18,6 +18,29 @@
       <div class="uk-card uk-card-default uk-card-body uk-margin">
         <h4 class="uk-card-title">Crédito solicitado</h4>
 
+        <!-- Crédito de servicio técnico: una sola línea, el saldo del servicio -->
+        <div *ngIf="servicio as sv">
+          <dl class="uk-description-list uk-margin-remove-bottom">
+            <dt>Servicio técnico</dt>
+            <dd>{{ sv.numero }} — {{ sv.equipo }}</dd>
+            <dt>Total del servicio</dt>
+            <dd>{{ sv.total | currency:'PYG':'symbol-narrow':'1.0-0' }}</dd>
+            <ng-container *ngIf="sv.anticipo > 0">
+              <dt>Anticipo ya pagado</dt>
+              <dd>- {{ sv.anticipo | currency:'PYG':'symbol-narrow':'1.0-0' }}</dd>
+            </ng-container>
+            <dt>Saldo a financiar</dt>
+            <dd class="uk-text-bold">{{ resumen.total_contado | currency:'PYG':'symbol-narrow':'1.0-0' }}</dd>
+            <dt>Plan</dt>
+            <dd>{{ resumen.plazo }} cuotas de {{ resumen.cuota_mensual | currency:'PYG':'symbol-narrow':'1.0-0' }}</dd>
+          </dl>
+          <p class="uk-text-meta uk-text-small uk-margin-small-top">
+            <span uk-icon="icon: info; ratio: 0.8"></span>
+            Si el crédito se aprueba y aceptás la oferta, firmás y retirás tu equipo en el local: ahí se emite la factura a crédito.
+          </p>
+        </div>
+
+        <ng-container *ngIf="!servicio">
         <div class="ck-conf-row ck-conf-header uk-visible@s">
           <div class="ck-conf-img-col"></div>
           <div class="ck-conf-col-nombre">Producto</div>
@@ -32,7 +55,11 @@
             <div class="ck-conf-row">
 
               <div class="ck-conf-img-col">
-                <img class="ck-conf-img" [src]="resolverImagen(item.publicacion_web?.imagen)" [alt]="titulo(item)">
+                <img *ngIf="item.publicacion_web?.imagen; else sinImagen" class="ck-conf-img"
+                     [src]="resolverImagen(item.publicacion_web?.imagen)" [alt]="titulo(item)">
+                <ng-template #sinImagen>
+                  <span class="ck-conf-img ck-conf-icono" uk-icon="icon: image; ratio: 1.6"></span>
+                </ng-template>
               </div>
 
               <div class="ck-conf-col-nombre">
@@ -69,6 +96,7 @@
           <span uk-icon="icon: info; ratio: 0.8"></span>
           La cuota mensual del resumen corresponde a los primeros {{ resumen.plazo }} meses: tus productos tienen planes distintos.
         </p>
+        </ng-container>
       </div>
 
       <!-- 2. DATOS PERSONALES -->

@@ -13,7 +13,7 @@
 
       <p class="uk-text-meta uk-margin-remove-top">
         Cuota{{ resultado.cuotas.length === 1 ? '' : 's' }} {{ numerosCuotas }} ·
-        Pedido Nº {{ resultado.ped_numero }}
+        {{ etiquetaCuenta(resultado.ped_numero) }} {{ resultado.ped_numero }}
       </p>
     </div>
 

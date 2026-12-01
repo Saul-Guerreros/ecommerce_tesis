@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import {
@@ -55,10 +55,19 @@ export class ListCuentasPorCobrarComponent implements OnInit {
     private service: CuentasPorCobrarService,
     private router: Router,
     private toastr: ToastrService,
+    private ruta: ActivatedRoute,
   ) {}
 
+  /** PEDIDO | SERVICIO | '' (todos). El menú "Cuotas de servicios" llega con ?origen=SERVICIO. */
+  filtroOrigen = '';
+
   ngOnInit(): void {
-    this.cargar();
+    // Se suscribe a la query: entrar desde "Cuotas de servicios" o desde
+    // "Cuentas a Cobrar" con la pantalla ya abierta cambia el filtro.
+    this.ruta.queryParamMap.subscribe((q) => {
+      this.filtroOrigen = q.get('origen') ?? '';
+      this.cargar(1);
+    });
 
     this.service.getConfig().subscribe({
       next: (res) => (this.clientes = res.clientes),
@@ -83,6 +92,7 @@ export class ListCuentasPorCobrarComponent implements OnInit {
       estado: this.filtroEstado,
       desde: this.desde,
       hasta: this.hasta,
+      origen: this.filtroOrigen,
     }, page, this.perPage).subscribe({
       next: (res) => {
         if (res.data.length === 0 && res.meta.current_page > 1) {
@@ -109,6 +119,7 @@ export class ListCuentasPorCobrarComponent implements OnInit {
     this.filtroEstado = 'pendientes';
     this.desde = '';
     this.hasta = '';
+    this.filtroOrigen = '';
     this.cargar(1);
   }
 

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
@@ -17,6 +17,9 @@ const FILTROS_INICIALES: CobroFiltros = { buscar: '', estado: 'PAGO_VERIFICAR', 
  * defecto los que esperan verificación (lo más viejo primero). "Gestionar"
  * abre la sección Pagos de la solicitud, donde se verifica o se cobra.
  */
+import { CreditoServicioService } from '../../credito-servicio/service/credito-servicio.service';
+import { CreditoServicioEnCurso } from '../../credito-servicio/models/credito-servicio.model';
+
 @Component({
   selector: 'app-list-cobro',
   standalone: true,
@@ -27,6 +30,10 @@ const FILTROS_INICIALES: CobroFiltros = { buscar: '', estado: 'PAGO_VERIFICAR', 
   templateUrl: './list-cobro.component.html',
 })
 export class ListCobroComponent implements OnInit, OnDestroy {
+  /** Créditos de servicio en curso: no tienen pagos, por eso van en un bloque aparte. */
+  creditos: CreditoServicioEnCurso[] = [];
+  private readonly creditoServicio = inject(CreditoServicioService);
+
   filas: CobroFila[] = [];
   config: CobroConfig | null = null;
   cargando = false;
@@ -54,6 +61,7 @@ export class ListCobroComponent implements OnInit, OnDestroy {
       error: () => this.toastr.error('No se pudieron cargar los filtros', 'Error'),
     });
     this.cargar();
+    this.cargarCreditos();
     this.busquedaSub = this.busqueda.pipe(debounceTime(400)).subscribe(() => this.cargar());
   }
 
@@ -103,6 +111,36 @@ export class ListCobroComponent implements OnInit, OnDestroy {
     return ({ PENDIENTE_PAGO: 'warning', PAGO_VERIFICAR: 'primary', CONFIRMADO: 'success', RECHAZADO: 'danger' } as Record<string, string>)[codigo ?? ''] ?? 'secondary';
   }
 
+  cargarCreditos(): void {
+    this.creditoServicio.enCurso().subscribe({
+      next: (c) => (this.creditos = c),
+      error: () => (this.creditos = []),
+    });
+  }
+
+  /** Abre la misma gestión de pagos (con su sección Crédito) para un servicio financiado. */
+  gestionarCredito(c: CreditoServicioEnCurso): void {
+    this.gestionar({
+      solicitud: {
+        sse_id: c.servicio.sse_id, sse_numero: c.servicio.sse_numero, estado: c.servicio.estado,
+        total: c.total, sucursal: c.servicio.sucursal, cliente: c.servicio.cliente, cedula: c.servicio.cedula,
+      },
+    } as CobroFila);
+  }
+
+  colorCredito(codigo: string): string {
+    return ({ PENDIENTE: 'warning', EN_REVISION: 'info', APROBADA: 'success', ACEPTADA: 'primary' } as Record<string, string>)[codigo] ?? 'secondary';
+  }
+
+  accionCredito(codigo: string): string {
+    return ({
+      ACEPTADA: 'Generar la factura a crédito',
+      APROBADA: 'Registrar la respuesta del cliente (si firma en el local)',
+      EN_REVISION: 'En evaluación en Gestión de créditos',
+      PENDIENTE: 'Pendiente de evaluación en Gestión de créditos',
+    } as Record<string, string>)[codigo] ?? '';
+  }
+
   gestionar(fila: CobroFila): void {
     this.seleccionada = fila;
     this.huboCambios = false;
@@ -115,7 +153,10 @@ export class ListCobroComponent implements OnInit, OnDestroy {
 
   cerrarGestion(visible: boolean): void {
     this.gestionVisible = visible;
-    if (!visible && this.huboCambios) this.cargar(this.currentPage);
+    if (!visible && this.huboCambios) {
+      this.cargar(this.currentPage);
+      this.cargarCreditos();
+    }
   }
 
   formatoGs(valor: number): string {

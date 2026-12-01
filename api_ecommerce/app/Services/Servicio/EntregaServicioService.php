@@ -98,6 +98,12 @@ class EntregaServicioService
             return ['habilitado' => true, 'motivo' => null, 'total' => 0.0];
         }
 
+        // Factura a crédito: el cliente firmó el crédito y el saldo quedó en
+        // cuotas. El equipo se entrega; las cuotas se cobran después.
+        if ($s->factura()->first()?->esACredito()) {
+            return ['habilitado' => true, 'motivo' => null, 'total' => $total];
+        }
+
         $confirmado = $s->estadoPago?->epa_codigo === EstadoPago::CONFIRMADO;
 
         if ($confirmado || $this->cubiertoConChequesRecibidos($s)) {

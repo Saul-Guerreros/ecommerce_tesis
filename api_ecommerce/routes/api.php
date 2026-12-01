@@ -121,6 +121,8 @@ use App\Http\Controllers\Admin\Servicio\AnticipoDevolucionController;
 use App\Http\Controllers\Api\RecomendacionController;
 
 use App\Http\Controllers\Admin\Credito\SolicitudCreditoAdminController;
+use App\Http\Controllers\Admin\Credito\CreditoServicioAdminController;
+use App\Http\Controllers\Admin\Credito\PlanCuotaServicioController;
 
 use App\Http\Controllers\Credito\CheckoutCreditoController;
 
@@ -289,6 +291,10 @@ Route::group([
         Route::get('facturacion', [FacturaServicioClienteController::class, 'show']);
         Route::put('facturacion', [FacturaServicioClienteController::class, 'update'])->middleware('throttle:20,1');
         Route::get('factura/kude', [FacturaServicioClienteController::class, 'kude']);
+
+        // Crédito del servicio (equipo LISTO): planes disponibles y solicitud en curso.
+        // El wizard es el mismo del crédito de productos, con ?servicio=&cuotas=.
+        Route::get('credito', [SolicitudCreditoController::class, 'servicio']);
     });
 
     // Paso 2: Facturación + Confirmar Pedido (crea el pedido y reserva stock)
@@ -359,6 +365,13 @@ Route::group([
     // Pantalla de pago: las cuotas elegidas viajan en la query, así el
     // link es reanudable (el cliente puede recargar sin perder nada).
     Route::get('cuotas/pedido/{numero}/pago', [MisCuotasController::class, 'configPago']);
+
+    // Servicio técnico financiado: mismas pantallas, por número de servicio.
+    Route::prefix('cuotas/servicio/{numero}')->where(['numero' => 'SS-[0-9]{4}-[0-9]+'])->group(function () {
+        Route::get('/', [MisCuotasController::class, 'index'])->defaults('tipo', MisCuotasController::SERVICIO);
+        Route::get('/factura', [MisCuotasController::class, 'factura'])->defaults('tipo', MisCuotasController::SERVICIO);
+        Route::get('/pago', [MisCuotasController::class, 'configPago'])->defaults('tipo', MisCuotasController::SERVICIO);
+    });
 
     // Las cuotas viajan en el cuerpo: un cobro puede cubrir varias.
     Route::post('cuotas/pagar', [MisCuotasController::class, 'pagar'])
@@ -815,6 +828,18 @@ Route::prefix('admin/servicios/cobros')->middleware('auth:api')->group(function 
     Route::get('/', [CobroServicioController::class, 'index'])
         ->middleware('permiso:servicios.cobros.ver');
 
+    // Créditos de servicio en curso (bloque de la bandeja: no tienen pagos declarados)
+    Route::get('/creditos', [CreditoServicioAdminController::class, 'enCurso'])
+        ->middleware('permiso:servicios.cobros.ver');
+
+    // Crédito del servicio: consulta y carga de la solicitud en el local.
+    Route::get('/{id}/credito', [CreditoServicioAdminController::class, 'show'])
+        ->whereNumber('id')
+        ->middleware('permiso:servicios.cobros.ver,servicios.panel.ver,servicios.solicitudes.ver');
+    Route::post('/{id}/credito', [CreditoServicioAdminController::class, 'solicitar'])
+        ->whereNumber('id')
+        ->middleware(['permiso:servicios.cobros.confirmar,solicitudes-credito.gestionar', 'throttle:20,1']);
+
     // Lectura: sección "Pagos" y facturas (final y anticipo)
     Route::middleware('permiso:servicios.cobros.ver,servicios.panel.ver,servicios.solicitudes.ver')->group(function () {
         Route::get('/{id}', [CobroServicioController::class, 'show'])->whereNumber('id');
@@ -1132,6 +1157,14 @@ Route::prefix('admin/credito/solicitudes')->middleware('auth:api')->group(functi
         ->whereNumber('id')
         ->middleware('permiso:solicitudes-credito.gestionar');
 
+    // Crédito de servicio técnico: respuesta del cliente firmada en el local.
+    Route::post('/{id}/aceptar-mostrador', [CreditoServicioAdminController::class, 'aceptar'])
+        ->whereNumber('id')
+        ->middleware('permiso:servicios.cobros.confirmar,solicitudes-credito.gestionar');
+    Route::post('/{id}/rechazar-mostrador', [CreditoServicioAdminController::class, 'rechazar'])
+        ->whereNumber('id')
+        ->middleware('permiso:servicios.cobros.confirmar,solicitudes-credito.gestionar');
+
     Route::post('/{id}/decision', [SolicitudCreditoAdminController::class, 'decidir'])
             ->whereNumber('id')
             ->middleware(['permiso:solicitudes-credito.gestionar', 'throttle:30,1']);
@@ -1141,6 +1174,24 @@ Route::prefix('admin/credito/solicitudes')->middleware('auth:api')->group(functi
             ->whereNumber('id')
             ->middleware('permiso:solicitudes-credito.ver');
     });
+
+/*
+|--------------------------------------------------------------------------
+| Crédito de servicio técnico — planes de cuotas y catálogos del formulario
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin/credito')->middleware('auth:api')->group(function () {
+    Route::get('/planes-servicio', [PlanCuotaServicioController::class, 'index'])
+        ->middleware('permiso:planes-credito-servicio.gestionar,servicios.cobros.confirmar,solicitudes-credito.gestionar');
+    Route::post('/planes-servicio', [PlanCuotaServicioController::class, 'store'])
+        ->middleware('permiso:planes-credito-servicio.gestionar');
+    Route::put('/planes-servicio/{id}', [PlanCuotaServicioController::class, 'update'])
+        ->whereNumber('id')
+        ->middleware('permiso:planes-credito-servicio.gestionar');
+
+    Route::get('/catalogos-solicitud', [CreditoServicioAdminController::class, 'catalogos'])
+        ->middleware('permiso:servicios.cobros.confirmar,solicitudes-credito.gestionar');
+});
 
 /*
 |--------------------------------------------------------------------------

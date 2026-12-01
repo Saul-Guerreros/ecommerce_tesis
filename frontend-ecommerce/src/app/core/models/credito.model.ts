@@ -55,6 +55,9 @@ export interface ConfigCreditoResponse {
   /** Totales del credito, para el panel lateral de los 4 pasos. */
   resumen: ResumenCredito;
 
+  /** Crédito de servicio técnico: lo que se financia (null = carrito). */
+  servicio?: ServicioFinanciado | null;
+
   personal: SolicitudPersonal | null;
   laboral: SolicitudLaboral | null;
   referencias: SolicitudReferencia[] | null;
@@ -146,13 +149,64 @@ export interface ConfigConfirmacionResponse {
   referencias: SolicitudReferencia[];
   resumen: ResumenCredito;
   items: CarritoItem[];
+  servicio?: ServicioFinanciado | null;
+}
+
+// ---------- Crédito de servicio técnico ----------
+
+/** Servicio técnico que se financia (wizard de crédito con ?servicio=). */
+export interface ServicioFinanciado {
+  numero: string;
+  equipo: string;
+  estado: string | null;
+  total: number;
+  anticipo: number;
+}
+
+/** Un plan de cuotas ofrecido para el saldo del servicio. */
+export interface PlanCreditoServicio {
+  cantidad: number;
+  recargo_pct: number;
+  monto_cuota: number;
+  total: number;
+  recargo: number;
+}
+
+/** GET tienda/servicios/{numero}/credito */
+export interface CreditoServicioEstado {
+  permitido: boolean;
+  motivo: string | null;
+  total: number;
+  anticipo: number;
+  monto: number;
+  planes: PlanCreditoServicio[];
+  solicitud: {
+    scr_id: number;
+    numero: string;
+    estado: string;
+    estado_desc: string;
+    canal: 'WEB' | 'MOSTRADOR';
+    total: number;
+    plazo: number;
+    cuota: number;
+    vigencia: string | null;
+    oferta_vigente: boolean;
+    plazo_vigente: boolean;
+  } | null;
+  factura_a_credito: boolean;
+}
+
+/** Origen del wizard cuando financia un servicio (se guarda en sessionStorage). */
+export interface OrigenCreditoServicio {
+  numero: string;
+  cuotas: number;
 }
 
 // ---------- Solicitud ya generada ----------
 
 export interface SolicitudDetalleItem {
   scd_id: number;
-  scd_prdid: number;
+  scd_prdid: number | null;
   scd_descri: string;
   scd_cantid: number;
   scd_preuni: number;
@@ -172,6 +226,8 @@ export interface SolicitudCreditoGenerada {
   numero: string;
   fecha: string;
   scr_declar: boolean;
+  /** Qué se financia: productos del carrito o un servicio técnico. */
+  origen?: { tipo: 'PRODUCTOS' | 'SERVICIO'; canal: 'WEB' | 'MOSTRADOR'; servicio: string | null };
   estado: { codigo: string; descripcion: string };
   personal: SolicitudPersonal & { nombre_completo: string };
   laboral: SolicitudLaboral;

@@ -10,14 +10,17 @@
         · Cobrado <strong class="text-success">Gs. {{ formatoGs(d.resumen.confirmado) }}</strong>
         <ng-container *ngIf="d.resumen.en_verificacion > 0"> · Por cobrar Gs. {{ formatoGs(d.resumen.en_verificacion) }}</ng-container>
         <ng-container *ngIf="d.resumen.cheque_pendiente > 0"> · Cheque por recibir Gs. {{ formatoGs(d.resumen.cheque_pendiente) }}</ng-container>
-        · Saldo sin medio <strong [class.text-danger]="d.resumen.saldo > 0">Gs. {{ formatoGs(d.resumen.saldo) }}</strong>
+        <ng-container *ngIf="!d.resumen.financiado">
+          · Saldo sin medio <strong [class.text-danger]="d.resumen.saldo > 0">Gs. {{ formatoGs(d.resumen.saldo) }}</strong>
+        </ng-container>
+        <ng-container *ngIf="d.resumen.financiado"> · <strong class="text-primary">Financiado a crédito</strong></ng-container>
       </ng-container>
       <ng-container *ngIf="!d.resumen.consolidado">
         Total aún no definido (se fija al terminar la reparación).
         <ng-container *ngIf="d.resumen.anticipo > 0"> Anticipo: <strong>Gs. {{ formatoGs(d.resumen.anticipo) }}</strong>.</ng-container>
       </ng-container>
       <c-badge class="ms-2" [color]="colorEstado(d.estado_pago.codigo)" *ngIf="d.estado_pago">{{ d.estado_pago.descripcion }}</c-badge>
-      <div class="text-muted" *ngIf="!d.resumen.admite_pagos && !d.devolucion">Este servicio no genera cobros (garantía o sin monto).</div>
+      <div class="text-muted" *ngIf="!d.resumen.admite_pagos && !d.devolucion && !d.resumen.financiado">Este servicio no genera cobros (garantía o sin monto).</div>
     </div>
 
     <div class="text-nowrap">
@@ -30,8 +33,12 @@
     </div>
   </div>
 
+  <!-- Crédito del servicio (equipo LISTO): solicitud, oferta y factura a crédito -->
+  <app-credito-servicio-panel [solicitudId]="d.sse_id" [refresco]="refrescoCredito"
+                              (actualizado)="onCreditoActualizado()"></app-credito-servicio-panel>
+
   <!-- Pagos -->
-  <div class="small text-muted" *ngIf="d.pagos.length === 0">Sin pagos registrados.</div>
+  <div class="small text-muted mt-2" *ngIf="d.pagos.length === 0">Sin pagos registrados.</div>
 
   <div class="table-responsive" *ngIf="d.pagos.length > 0">
     <table cTable small striped class="mb-0">
@@ -102,7 +109,8 @@
     <app-factura-servicio *ngIf="d.facturas.final" [solicitudId]="d.sse_id" tipo="VENTA" [factura]="d.facturas.final"
                           (cambio)="recargar()"></app-factura-servicio>
     <div class="small text-muted" *ngIf="!d.facturas.final">
-      Sin factura. Se genera con el equipo LISTO desde “Generar factura”.
+      <ng-container *ngIf="!d.resumen.financiado">Sin factura. Se genera con el equipo LISTO desde “Generar factura”.</ng-container>
+      <ng-container *ngIf="d.resumen.financiado">Sin factura. Se genera desde la sección Crédito, con “Generar factura a crédito”.</ng-container>
     </div>
   </ng-container>
 

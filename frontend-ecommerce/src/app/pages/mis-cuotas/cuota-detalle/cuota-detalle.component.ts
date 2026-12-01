@@ -5,7 +5,7 @@ import { ToastrService } from 'ngx-toastr';
 import {
   MedioPagoCuota, MiCuota, MisCuotasRespuesta,
 } from '../../../core/models/cuota-cliente.model';
-import { MisCuotasService } from '../../../core/services/mis-cuotas.service';
+import { MisCuotasService, esServicio, etiquetaCuenta } from '../../../core/services/mis-cuotas.service';
 import { PedidoClienteService } from '../../../core/services/pedido-cliente.service';
 
 /** Mismo límite y formatos que el comprobante del Paso 3 del checkout. */
@@ -40,6 +40,10 @@ const MAX_COMPROBANTE_BYTES = 5 * 1024 * 1024;
   styleUrl: './cuota-detalle.component.css',
 })
 export class CuotaDetalleComponent implements OnInit {
+  /** Pedido o servicio técnico: mismas pantallas, distinto nombre. */
+  readonly etiquetaCuenta = etiquetaCuenta;
+  readonly esServicio = esServicio;
+
   numero = '';
   datos: MisCuotasRespuesta | null = null;
   cargando = true;

@@ -8,6 +8,7 @@ use App\Models\Pedido\Pedido;
 use App\Models\Usuario;
 use App\Models\Venta\Caja;
 use App\Models\Venta\VentaCab;
+use App\Services\Credito\CronogramaFacturaService;
 use App\Models\Venta\VentaDetalle;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -294,46 +295,8 @@ class VentaService
             );
         }
 
-        $cronograma = $solicitud->cuotas()->get();
-
-        if ($cronograma->isEmpty()) {
-            throw new EmisionFacturaException(
-                "La solicitud {$solicitud->scr_numero} no tiene cronograma: no se puede facturar a crédito."
-            );
-        }
-
-        // La suma de las cuotas tiene que dar el total facturado. Si no da,
-        // la factura y la deuda dirian cosas distintas: mejor no emitir.
-        $sumaCuotas = round((float) $cronograma->sum('scc_import'), 2);
-        $totalVenta = round((float) $venta->ven_total, 2);
-
-        if (abs($sumaCuotas - $totalVenta) > 0.01) {
-            throw new EmisionFacturaException(
-                "El cronograma suma {$sumaCuotas} y la factura {$totalVenta}: no coinciden."
-            );
-        }
-
-        // La emision de la cuota es la fecha de la factura: antes de este
-        // momento la deuda no existia.
-        $emision = $venta->ven_fchaem;
-
-        foreach ($cronograma as $cuota) {
-            // ck_cco_vencim exige vencimiento >= emision. Una cuota cuyo
-            // vencimiento ya paso (credito aprobado hace tiempo, entrega
-            // demorada) rompe esa regla: se corre al dia de la emision.
-            $vencimiento = $cuota->scc_fecven->lt($emision) ? $emision : $cuota->scc_fecven;
-
-            CtaCobrar::create([
-                'cco_venid'  => $venta->ven_id,
-                'cco_nrocuo' => $cuota->scc_numero,
-                'cco_femisi' => $emision,
-                'cco_vencim' => $vencimiento,
-                'cco_monto'  => $cuota->scc_import,
-                'cco_saldo'  => $cuota->scc_import,   // sin parciales: saldo = monto
-                'cco_compos' => $cuota->scc_compos,
-                'cco_estado' => CtaCobrar::ESTADO_PENDIENTE,
-            ]);
-        }
+        // Misma copia que usa la factura a crédito del servicio técnico.
+        app(CronogramaFacturaService::class)->generarCuotas($venta, $solicitud);
     }
 
     /**
@@ -392,6 +355,7 @@ class VentaService
             if ($solicitud) {
                 $this->verificarSinCobros($venta);
                 $this->verificarAnticipoSinAplicar($venta);
+                $this->verificarCuotasSinCobrar($venta);
             }
 
             $venta->update([
@@ -400,6 +364,10 @@ class VentaService
                 'ven_anusid'  => $usuario->usu_id,
                 'ven_motanu'  => $motivo,
             ]);
+
+            if ($solicitud && $venta->esACredito()) {
+                $this->revertirCreditoServicio($venta, $usuario);
+            }
 
             if ($solicitud) {
                 $this->estadoPagoServicio->recalcular($solicitud, $usuario->usu_id, sprintf(
@@ -772,6 +740,55 @@ class VentaService
                            . 'Anulá primero los cobros desde la sección Pagos del servicio y después la factura.',
             ]);
         }
+    }
+
+    /** Servicio técnico a crédito: con alguna cuota cobrada la factura ya no se anula. */
+    private function verificarCuotasSinCobrar(VentaCab $venta): void
+    {
+        if (!$venta->esACredito()) {
+            return;
+        }
+
+        $cobradas = $venta->cuotas()->where('cco_estado', CtaCobrar::ESTADO_COBRADA)->count();
+
+        if ($cobradas > 0) {
+            throw ValidationException::withMessages([
+                'factura' => "La factura a crédito tiene {$cobradas} cuota(s) cobrada(s): anulá primero esos cobros desde Cuentas a cobrar.",
+            ]);
+        }
+    }
+
+    /**
+     * Servicio técnico a crédito: al anular la factura se anulan sus cuotas y
+     * la solicitud de crédito vuelve a ACEPTADA, para poder emitir de nuevo
+     * la factura a crédito (o rechazar la oferta y cobrar al contado).
+     */
+    private function revertirCreditoServicio(VentaCab $venta, Usuario $usuario): void
+    {
+        $venta->cuotas()->update(['cco_estado' => CtaCobrar::ESTADO_ANULADA]);
+
+        $credito = \App\Models\Credito\SolicitudCredito::where('scr_sseid', $venta->ven_sseid)
+            ->whereHas('estado', fn ($q) => $q->where('esc_codigo', \App\Models\Credito\EstadoSolicitud::CONVERTIDA))
+            ->lockForUpdate()
+            ->orderByDesc('scr_id')
+            ->first();
+
+        if (!$credito) {
+            return;
+        }
+
+        $anterior = (int) $credito->scr_escid;
+        $aceptada = \App\Models\Credito\EstadoSolicitud::porCodigo(\App\Models\Credito\EstadoSolicitud::ACEPTADA);
+
+        $credito->update(['scr_escid' => $aceptada->esc_id]);
+
+        \App\Models\Credito\SolicitudCreditoHistorial::create([
+            'sch_scrid'  => $credito->scr_id,
+            'sch_escant' => $anterior,
+            'sch_escnue' => $aceptada->esc_id,
+            'sch_usuid'  => $usuario->usu_id,
+            'sch_observ' => "Factura a crédito {$venta->ven_nrodoc} anulada: la solicitud vuelve a Aceptada.",
+        ]);
     }
 
     /** Servicio tecnico: un anticipo aplicado sostiene el descuento de una final vigente. */

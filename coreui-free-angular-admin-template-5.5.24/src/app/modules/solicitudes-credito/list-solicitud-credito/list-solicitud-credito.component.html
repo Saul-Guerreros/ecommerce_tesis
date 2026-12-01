@@ -106,7 +106,10 @@
 
         <tbody>
           <tr *ngFor="let s of solicitudes" style="cursor: pointer" (click)="verSolicitud(s)">
-            <td><strong>{{ s.numero }}</strong></td>
+            <td>
+              <strong>{{ s.numero }}</strong>
+              <div class="small text-info" *ngIf="s.origen?.tipo === 'SERVICIO'">Servicio {{ s.origen?.servicio }}</div>
+            </td>
 
             <td [title]="s.fecha_completa">{{ s.fecha }}</td>
 

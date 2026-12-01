@@ -10,6 +10,8 @@ import { FacturaServicioService } from '../../../core/services/factura-servicio.
 import { ServicioTecnicoService } from '../../../core/services/servicio-tecnico.service';
 import { PagoTarjeta, TarjetaPagosComponent } from '../../../shared/components/tarjeta-pagos/tarjeta-pagos.component';
 import { FacturaServicioCliente, TipoFacturaCliente } from '../../../core/models/factura-servicio.model';
+import { CreditoServicioEstado } from '../../../core/models/credito.model';
+import { CreditoService } from '../../../core/services/credito.service';
 
 /**
  * C4 - Detalle del servicio: timeline de 5 estados, datos y presupuesto
@@ -42,7 +44,12 @@ export class DetalleServicioComponent implements OnInit {
   facturasCliente: FacturaServicioCliente[] = [];
   descargandoTipo: TipoFacturaCliente | null = null;
 
+  // Crédito del servicio (equipo LISTO): planes y solicitud en curso
+  credito: CreditoServicioEstado | null = null;
+  planCredito: number | null = null;
+
   constructor(
+    private creditoService: CreditoService,
     private route: ActivatedRoute,
     private router: Router,
     private service: ServicioTecnicoService,
@@ -81,9 +88,33 @@ export class DetalleServicioComponent implements OnInit {
   private cargar(): void {
     const numero = this.route.snapshot.paramMap.get('numero') ?? '';
     this.service.detalle(numero).subscribe({
-      next: (res) => { this.servicio = res.data; this.cargando = false; this.cargarFactura(); },
+      next: (res) => { this.servicio = res.data; this.cargando = false; this.cargarFactura(); this.cargarCredito(); },
       error: () => { this.noEncontrado = true; this.cargando = false; },
     });
+  }
+
+  // ---------- Crédito ----------
+
+  private cargarCredito(): void {
+    const s = this.servicio;
+    if (!s?.pago) { this.credito = null; return; }
+
+    this.creditoService.creditoServicio(s.sse_numero).subscribe({
+      next: (res) => {
+        this.credito = res.data;
+        // Preselecciona el plan más corto: es el de menor recargo.
+        this.planCredito = res.data.planes[0]?.cantidad ?? null;
+      },
+      // Es una opción adicional: si falla, la página sigue funcionando.
+      error: () => (this.credito = null),
+    });
+  }
+
+  /** El cliente eligió un plan: el wizard de crédito (el mismo de los productos) financia este servicio. */
+  solicitarCredito(): void {
+    if (!this.servicio || !this.planCredito) return;
+    this.creditoService.iniciarCreditoServicio(this.servicio.sse_numero, this.planCredito);
+    this.router.navigate(['/solicitar-credito']);
   }
 
   // ---------- Factura ----------

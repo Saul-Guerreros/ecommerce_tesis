@@ -30,6 +30,13 @@ class SolicitudAdminListaResource extends JsonResource
                 'cedula' => $this->scr_cedula,
             ],
 
+            // Qué se financia: productos del carrito o un servicio técnico.
+            'origen' => [
+                'tipo'     => $this->scr_sseid ? 'SERVICIO' : 'PRODUCTOS',
+                'canal'    => $this->scr_canal ?? 'WEB',
+                'servicio' => $this->scr_sseid ? $this->servicio?->sse_numero : null,
+            ],
+
             'total_contado' => (float) $this->scr_toncon,
             'total'         => (float) $this->scr_total,
             'plazo'         => (int) $this->scr_plazo,

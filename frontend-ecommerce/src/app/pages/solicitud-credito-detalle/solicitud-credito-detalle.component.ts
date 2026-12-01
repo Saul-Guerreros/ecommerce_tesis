@@ -56,6 +56,11 @@ export class SolicitudCreditoDetalleComponent implements OnInit {
 
   private idSolicitud = 0;
 
+  /** La solicitud financia un servicio técnico (no hay checkout ni pedido). */
+  get esServicio(): boolean {
+    return this.solicitud?.origen?.tipo === 'SERVICIO';
+  }
+
   constructor(
     private route: ActivatedRoute,
     private creditoService: CreditoService,

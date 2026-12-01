@@ -171,6 +171,7 @@ class CobroServicioConsultaService
         $etapaSena   = in_array($codigo, EstadoPagoServicioService::ESTADOS_ANTICIPO, true);
         $cajero      = $permisos['cobrar'] && $enSucursal;
         $cobrable    = !$s->sse_garant && (float) $s->sse_total > 0;
+        $credito     = $s->creditoEnCurso();
 
         return [
             'declarar_anticipo' => $cajero && $etapaSena && $this->estadoPago->admitePagos($s)
@@ -180,11 +181,16 @@ class CobroServicioConsultaService
             // Anticipo web declarado y todavía sin factura.
             'generar_anticipo'  => $gestiona && $etapaSena && $anticipo === null && $resumen['anticipo'] > 0,
 
-            'generar_factura'   => $gestiona && $codigo === EstadoServicio::LISTA && $cobrable && $final === null,
+            // Con un crédito en curso no se factura al contado: la factura
+            // sale a crédito cuando el cliente acepta la oferta.
+            'generar_factura'   => $gestiona && $codigo === EstadoServicio::LISTA && $cobrable && $final === null
+                && $credito === null,
+            'generar_factura_credito' => $gestiona && $codigo === EstadoServicio::LISTA && $final === null
+                && $credito?->estado?->esc_codigo === \App\Models\Credito\EstadoSolicitud::ACEPTADA,
             'saldo_por_declarar'=> $resumen['saldo'],
             'declarar_medios'   => $cajero,
 
-            'cobrar_entregar'   => $cajero && $codigo === EstadoServicio::LISTA,
+            'cobrar_entregar'   => $cajero && $codigo === EstadoServicio::LISTA && $credito === null,
             'cheque_habilitado' => $this->politicaCheque->admite($s),
             'cheque_motivo'     => $this->politicaCheque->motivo($s),
             'verificar'         => $permisos['verificar'],

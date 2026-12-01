@@ -1,5 +1,6 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable, signal } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Observable, tap } from 'rxjs';
 import { URL_SERVICIOS } from '../../config/config';
 import {
@@ -19,7 +20,12 @@ import {
   CheckoutCreditoContexto,
   ConfirmarCheckoutCreditoRequest,
   PedidoCreditoCreado,
+  CreditoServicioEstado,
+  OrigenCreditoServicio,
 } from '../models/credito.model';
+
+/** sessionStorage: el wizard sobrevive a una recarga sin perder el servicio elegido. */
+const CLAVE_ORIGEN = 'credito_origen_servicio';
 
 /**
  * Servicio HTTP del wizard de Solicitud de Crédito. Mismo patrón que
@@ -40,12 +46,68 @@ export class CreditoService {
   /** Ofertas aprobadas esperando respuesta del cliente (número rojo del menú). */
   readonly ofertasPendientes = signal(0);
 
-  constructor(private http: HttpClient) {}
+  /**
+   * Crédito de servicio técnico: servicio y plan elegidos en "Mis servicios".
+   * Mientras esté cargado, el wizard financia ese servicio y no el carrito.
+   */
+  readonly origenServicio = signal<OrigenCreditoServicio | null>(null);
+
+  private readonly esNavegador: boolean;
+
+  constructor(private http: HttpClient, @Inject(PLATFORM_ID) platformId: Object) {
+    this.esNavegador = isPlatformBrowser(platformId);
+    this.origenServicio.set(this.leerOrigen());
+  }
+
+  // ---------- Crédito de servicio técnico ----------
+
+  /** Planes disponibles y solicitud en curso del servicio. */
+  creditoServicio(numero: string): Observable<{ data: CreditoServicioEstado }> {
+    return this.http.get<{ data: CreditoServicioEstado }>(`${URL_SERVICIOS}/tienda/servicios/${numero}/credito`);
+  }
+
+  /** El wizard pasa a financiar este servicio con este plan. */
+  iniciarCreditoServicio(numero: string, cuotas: number): void {
+    const origen = { numero, cuotas };
+    this.origenServicio.set(origen);
+    this.escribirOrigen(origen);
+  }
+
+  /** Vuelve el wizard al crédito del carrito. */
+  limpiarOrigenServicio(): void {
+    this.origenServicio.set(null);
+    this.escribirOrigen(null);
+  }
+
+  /** ?servicio=&cuotas= para config y confirmación cuando hay un servicio cargado. */
+  private paramsOrigen(): HttpParams {
+    const o = this.origenServicio();
+    return o ? new HttpParams().set('servicio', o.numero).set('cuotas', String(o.cuotas)) : new HttpParams();
+  }
+
+  private leerOrigen(): OrigenCreditoServicio | null {
+    if (!this.esNavegador) return null;
+    try {
+      const crudo = sessionStorage.getItem(CLAVE_ORIGEN);
+      return crudo ? (JSON.parse(crudo) as OrigenCreditoServicio) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private escribirOrigen(origen: OrigenCreditoServicio | null): void {
+    if (!this.esNavegador) return;
+    try {
+      origen ? sessionStorage.setItem(CLAVE_ORIGEN, JSON.stringify(origen)) : sessionStorage.removeItem(CLAVE_ORIGEN);
+    } catch {
+      /* almacenamiento bloqueado: alcanza con el estado en memoria */
+    }
+  }
 
   // ---------- Configuración inicial (catálogos + borrador existente) ----------
 
   config(): Observable<ConfigCreditoResponse> {
-    return this.http.get<ConfigCreditoResponse>(`${this.URL}/config`).pipe(
+    return this.http.get<ConfigCreditoResponse>(`${this.URL}/config`, { params: this.paramsOrigen() }).pipe(
       tap((resp) => {
         this.personal.set(resp.personal);
         this.laboral.set(resp.laboral);
@@ -87,11 +149,13 @@ export class CreditoService {
   // ---------- Paso 4: Confirmación ----------
 
   configConfirmacion(): Observable<ConfigConfirmacionResponse> {
-    return this.http.get<ConfigConfirmacionResponse>(`${this.URL}/confirmacion`);
+    return this.http.get<ConfigConfirmacionResponse>(`${this.URL}/confirmacion`, { params: this.paramsOrigen() });
   }
 
   generar(): Observable<SolicitudGeneradaResponse> {
-    return this.http.post<SolicitudGeneradaResponse>(`${this.URL}/generar`, { scr_declar: true });
+    const o = this.origenServicio();
+    const cuerpo = o ? { scr_declar: true, servicio: o.numero, cuotas: o.cuotas } : { scr_declar: true };
+    return this.http.post<SolicitudGeneradaResponse>(`${this.URL}/generar`, cuerpo);
   }
 
   // ---------- "Mis solicitudes" ----------

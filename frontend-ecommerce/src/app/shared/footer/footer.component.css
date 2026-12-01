@@ -100,3 +100,10 @@
   vertical-align: -3px;
   flex-shrink: 0;
 }
+
+.tm-logo-footer {
+  height: 90px;
+  width: auto;
+  object-fit: contain;
+  margin-bottom: 8px;
+}

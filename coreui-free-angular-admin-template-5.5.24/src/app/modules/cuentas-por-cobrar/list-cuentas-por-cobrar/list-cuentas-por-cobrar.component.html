@@ -1,13 +1,22 @@
 <c-card class="mb-4">
-  <c-card-header><strong>Cuentas a Cobrar</strong></c-card-header>
+  <c-card-header>
+    <strong>{{ filtroOrigen === 'SERVICIO' ? 'Cuotas de servicios técnicos' : filtroOrigen === 'PEDIDO' ? 'Cuentas a Cobrar — pedidos' : 'Cuentas a Cobrar' }}</strong>
+  </c-card-header>
 
   <c-card-body>
     <div class="row g-2 mb-3">
-      <div class="col-md-3">
+      <div class="col-md-2">
         <input cFormControl placeholder="Buscar por N° de factura, cliente o documento..."
                [(ngModel)]="search" (ngModelChange)="onSearchChange()" />
       </div>
-      <div class="col-md-3">
+      <div class="col-md-2">
+        <select cSelect [(ngModel)]="filtroOrigen" (ngModelChange)="filtrar()" title="Origen de la deuda">
+          <option value="">Pedidos y servicios</option>
+          <option value="PEDIDO">Pedidos</option>
+          <option value="SERVICIO">Servicio técnico</option>
+        </select>
+      </div>
+      <div class="col-md-2">
         <select cSelect [(ngModel)]="filtroCliente" (ngModelChange)="filtrar()">
           <option [ngValue]="null">Todos los clientes</option>
           <option *ngFor="let c of clientes" [ngValue]="c.ven_cliid">{{ c.ven_cli_razon }}</option>
@@ -47,7 +56,7 @@
     <table cTable striped hover *ngIf="!cargando">
       <thead>
         <tr>
-          <th>Cliente</th><th>Factura</th><th>Próx. vencimiento</th>
+          <th>Cliente</th><th>Origen</th><th>Factura</th><th>Próx. vencimiento</th>
           <th class="text-center">Cuotas cobradas</th>
           <th class="text-end">Saldo pendiente</th>
           <th class="text-end">Acciones</th>
@@ -58,6 +67,12 @@
           <td>
             {{ f.ven_cli_razon }}
             <div class="small text-muted">{{ f.ven_cli_doc }}</div>
+          </td>
+          <td>
+            <c-badge [color]="f.origen === 'SERVICIO' ? 'info' : 'secondary'">
+              {{ f.origen === 'SERVICIO' ? 'Servicio técnico' : 'Pedido' }}
+            </c-badge>
+            <div class="small text-muted" *ngIf="f.origen_numero">{{ f.origen_numero }}</div>
           </td>
           <td>{{ f.ven_nrodoc }}</td>
           <td [class.text-danger]="f.vencida" [class.fw-semibold]="f.vencida">
@@ -75,7 +90,7 @@
           </td>
         </tr>
         <tr *ngIf="facturas.length === 0">
-          <td colspan="6" class="text-center">No hay facturas a crédito con estos filtros</td>
+          <td colspan="7" class="text-center">No hay facturas a crédito con estos filtros</td>
         </tr>
       </tbody>
     </table>

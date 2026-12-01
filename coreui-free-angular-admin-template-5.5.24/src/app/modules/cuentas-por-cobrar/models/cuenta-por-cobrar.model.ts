@@ -19,6 +19,9 @@
 /** Una factura a crédito en la cartera (fila del listado). */
 export interface CuentaPorCobrar {
   ven_id: number;
+  /** De dónde viene la deuda: pedido a crédito o servicio técnico financiado. */
+  origen?: 'PEDIDO' | 'SERVICIO';
+  origen_numero?: string | null;
   ven_cliid: number;
   ven_nrodoc: string;
   ven_cli_razon: string;
@@ -69,6 +72,8 @@ export interface FiltrosCartera {
   estado?: string;
   desde?: string;
   hasta?: string;
+  /** PEDIDO | SERVICIO | '' (todos). */
+  origen?: string;
 }
 
 // ====================================================================

@@ -1,0 +1,83 @@
+<c-card class="mb-4">
+  <c-card-header class="d-flex justify-content-between align-items-center">
+    <strong>Planes de crédito de servicio técnico</strong>
+    <button cButton color="primary" (click)="abrirNuevo()">+ Nuevo plan</button>
+  </c-card-header>
+
+  <c-card-body>
+    <div class="alert alert-info py-2 small">
+      Son los planes que se ofrecen para financiar el saldo de un servicio técnico LISTO (en la tienda y en el local).
+      Un plan se ofrece solo si el saldo alcanza su monto mínimo. Los cambios no afectan a las solicitudes ya generadas.
+    </div>
+
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner color="primary"></c-spinner></div>
+
+    <table cTable striped hover *ngIf="!cargando">
+      <thead>
+        <tr>
+          <th>Cuotas</th>
+          <th class="text-end">Recargo</th>
+          <th class="text-end">Monto mínimo</th>
+          <th class="text-end">Ej.: Gs. {{ formatoGs(ejemplo) }}</th>
+          <th class="text-center">Estado</th>
+          <th class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of planes">
+          <td>{{ p.pcs_cantidad }} cuotas</td>
+          <td class="text-end">{{ p.pcs_recargo_pct }} %</td>
+          <td class="text-end">{{ p.pcs_monto_min > 0 ? 'Gs. ' + formatoGs(p.pcs_monto_min) : 'Sin mínimo' }}</td>
+          <td class="text-end small text-muted">{{ p.pcs_cantidad }} x Gs. {{ formatoGs(cuotaEjemplo(p.pcs_cantidad, p.pcs_recargo_pct)) }}</td>
+          <td class="text-center">
+            <c-badge [color]="p.pcs_estado ? 'success' : 'secondary'">{{ p.pcs_estado ? 'Activo' : 'Inactivo' }}</c-badge>
+          </td>
+          <td class="text-end">
+            <button cButton size="sm" color="info" class="text-white" (click)="abrirEditar(p)">Editar</button>
+          </td>
+        </tr>
+        <tr *ngIf="planes.length === 0">
+          <td colspan="6" class="text-center text-muted">No hay planes cargados.</td>
+        </tr>
+      </tbody>
+    </table>
+  </c-card-body>
+</c-card>
+
+<c-modal [visible]="modalVisible" (visibleChange)="modalVisible = $event" backdrop="static">
+  <c-modal-header>
+    <h5 cModalTitle>{{ editandoId ? 'Editar plan' : 'Nuevo plan' }}</h5>
+  </c-modal-header>
+  <c-modal-body>
+    <div class="mb-3">
+      <label cLabel>Cantidad de cuotas *</label>
+      <input cFormControl type="number" min="2" max="36" [(ngModel)]="form.pcs_cantidad" />
+      <div class="text-danger small" *ngIf="errores['pcs_cantidad']">{{ errores['pcs_cantidad'][0] }}</div>
+    </div>
+    <div class="mb-3">
+      <label cLabel>Recargo por financiación (%) *</label>
+      <input cFormControl type="number" min="0" max="200" step="0.01" [(ngModel)]="form.pcs_recargo_pct" />
+      <div class="text-danger small" *ngIf="errores['pcs_recargo_pct']">{{ errores['pcs_recargo_pct'][0] }}</div>
+    </div>
+    <div class="mb-3">
+      <label cLabel>Monto mínimo a financiar (Gs.)</label>
+      <input cFormControl type="number" min="0" step="1000" [(ngModel)]="form.pcs_monto_min" />
+      <div class="form-text">0 = se ofrece para cualquier monto.</div>
+      <div class="text-danger small" *ngIf="errores['pcs_monto_min']">{{ errores['pcs_monto_min'][0] }}</div>
+    </div>
+    <c-form-check switch>
+      <input cFormCheckInput type="checkbox" id="pcs_estado" [(ngModel)]="form.pcs_estado" />
+      <label cFormCheckLabel for="pcs_estado">Activo</label>
+    </c-form-check>
+    <div class="small text-muted mt-3">
+      Ejemplo con Gs. {{ formatoGs(ejemplo) }}: {{ form.pcs_cantidad }} cuotas de
+      Gs. {{ formatoGs(cuotaEjemplo(form.pcs_cantidad, form.pcs_recargo_pct)) }}.
+    </div>
+  </c-modal-body>
+  <c-modal-footer>
+    <button cButton color="secondary" variant="outline" (click)="modalVisible = false" [disabled]="guardando">Cancelar</button>
+    <button cButton color="primary" (click)="guardar()" [disabled]="guardando">
+      <c-spinner size="sm" *ngIf="guardando" class="me-1"></c-spinner> Guardar
+    </button>
+  </c-modal-footer>
+</c-modal>

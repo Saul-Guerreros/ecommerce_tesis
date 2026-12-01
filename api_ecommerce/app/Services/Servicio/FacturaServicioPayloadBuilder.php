@@ -70,7 +70,7 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
             $venta->refresh();
         }
 
-        $venta->loadMissing(['detalle', 'sucursal', 'anticipoAplicado.fe']);
+        $venta->loadMissing(['detalle', 'sucursal', 'anticipoAplicado.fe', 'cuotas']);
 
         $solicitud = SolicitudServicio::with(['pagos.metodoPago', 'pagos.estadoPago', 'pagos.cheque'])
             ->find($venta->ven_sseid);
@@ -91,7 +91,8 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
             'timbrado_inicio'  => $venta->ven_timb_inicio->toDateString(),
             'timbrado_fin'     => $venta->ven_timb_venc->toDateString(),
             'fecha'            => $venta->ven_creado->format('Y-m-d\TH:i:s'),   // hora PY, sin zona
-            'condicion'        => 'contado',
+            // Servicio financiado: la factura declara el plan de cuotas (guía 6.6).
+            'condicion'        => $venta->esACredito() ? 'credito' : 'contado',
             'tipo_transaccion' => $this->tipoTransaccionServicio($venta),
             'cliente'          => $this->clienteServicio($venta),
         ];
@@ -102,7 +103,11 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
 
         return $payload + [
             'items'             => $items,
-            'pagos'             => $this->pagosServicio($venta, $solicitud),
+            // A crédito no entró plata todavía: en lugar de medios de pago va
+            // el cronograma (misma regla que la factura a crédito de pedidos).
+            ...($venta->esACredito()
+                ? ['credito' => $this->credito($venta)]
+                : ['pagos'   => $this->pagosServicio($venta, $solicitud)]),
             'entrega_inmediata' => true,
             'enviar_correo'     => false,
         ];

@@ -8,6 +8,7 @@ use App\Http\Resources\Pedido\MetodoPagoResource;
 use App\Http\Resources\Venta\MiCuotaResource;
 use App\Http\Resources\Venta\ResultadoPagoCuotaResource;
 use App\Models\Pedido\Pedido;
+use App\Models\Servicio\SolicitudServicio;
 use App\Models\Pedido\TipoEntrega;
 use App\Models\Venta\CtaCobrar;
 use App\Models\Venta\CuotaPago;
@@ -33,6 +34,10 @@ use Illuminate\Support\Facades\Storage;
  */
 class MisCuotasController extends Controller
 {
+    /** Origen de la cuenta a crédito (lo fija cada ruta con ->defaults('tipo')). */
+    public const PEDIDO   = 'PEDIDO';
+    public const SERVICIO = 'SERVICIO';
+
     public function __construct(
         private CuotaPagoService $service,
         private ComposicionCuotaService $composicion,
@@ -48,7 +53,7 @@ class MisCuotasController extends Controller
             return response()->json(['data' => []], 200);
         }
 
-        $facturas = VentaCab::with(['pedido', 'cuotas'])
+        $facturas = VentaCab::with(['pedido', 'servicio:sse_id,sse_numero', 'cuotas'])
             ->where('ven_cliid', $cliId)
             ->vigente()
             ->whereHas('cuotas')
@@ -56,13 +61,17 @@ class MisCuotasController extends Controller
             ->get();
 
         $data = $facturas
-            ->filter(fn ($f) => $f->pedido !== null)
+            // Pedido a crédito o servicio técnico financiado.
+            ->filter(fn ($f) => $f->pedido !== null || $f->servicio !== null)
             ->map(function (VentaCab $factura) {
                 $cuotas     = $factura->cuotas;
                 $pendientes = $cuotas->where('cco_estado', CtaCobrar::ESTADO_PENDIENTE);
 
                 return [
-                    'ped_numero'     => $factura->pedido->ped_numero,
+                    // 'ped_numero' se conserva por compatibilidad: es el número
+                    // que usa la ruta /mis-cuotas/:numero (PED-... o SS-...).
+                    'ped_numero'     => $factura->pedido?->ped_numero ?? $factura->servicio->sse_numero,
+                    'origen'         => $factura->pedido ? 'PEDIDO' : 'SERVICIO',
                     'factura_numero' => $factura->ven_nrodoc,
                     'factura_fecha'  => $factura->ven_fchaem?->format('Y-m-d'),
                     'total'          => round((float) $factura->ven_total, 2),
@@ -78,17 +87,20 @@ class MisCuotasController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
-    /** GET /api/tienda/cuotas/pedido/{numero} */
-    public function index(Request $request, string $numero): JsonResponse
+    /**
+     * GET /api/tienda/cuotas/pedido/{numero}
+     * GET /api/tienda/cuotas/servicio/{numero}   (tipo = SERVICIO por defecto de la ruta)
+     */
+    public function index(Request $request, string $numero, string $tipo = self::PEDIDO): JsonResponse
     {
-        $pedido = $this->pedidoDeCredito($request, $numero);
+        $cuenta = $this->cuentaDeCredito($request, $tipo, $numero);
 
-        if ($pedido instanceof JsonResponse) {
-            return $pedido;
+        if ($cuenta instanceof JsonResponse) {
+            return $cuenta;
         }
 
-        $contexto = $this->contextoPedido($pedido);
-        $factura  = $pedido->factura()->with('fe')->first();
+        $contexto = $cuenta['contexto'];
+        $factura  = $cuenta['factura']?->load('fe');
 
         if (!$factura) {
             return response()->json($contexto + [
@@ -110,7 +122,7 @@ class MisCuotasController extends Controller
             ->orderBy('cco_nrocuo')
             ->get();
 
-        $desglose = $this->composicion->porCuota($pedido->solicitudCredito);
+        $desglose = $this->composicion->porCuota($cuenta['solicitud']);
 
         $cuotas->each(fn (CtaCobrar $c) => $c->setAttribute(
             'productos_cuota',
@@ -144,30 +156,31 @@ class MisCuotasController extends Controller
      * la pantalla usa esa respuesta para volver al detalle en vez de
      * mostrar un formulario que siempre fallaria.
      */
-    public function configPago(Request $request, string $numero): JsonResponse
+    public function configPago(Request $request, string $numero, string $tipo = self::PEDIDO): JsonResponse
     {
-        $pedido = $this->pedidoDeCredito($request, $numero);
+        $cuenta = $this->cuentaDeCredito($request, $tipo, $numero);
 
-        if ($pedido instanceof JsonResponse) {
-            return $pedido;
+        if ($cuenta instanceof JsonResponse) {
+            return $cuenta;
         }
 
         $ids    = $this->idsDeCuotas($request);
         $cuotas = $this->service->cuotasPagables($ids);
 
-        // Pertenencia: las cuotas tienen que ser de la factura de ESTE
-        // pedido. Sin esto, un id ajeno en la query pagaria otra deuda.
-        $factura = $pedido->factura()->first();
+        // Pertenencia: las cuotas tienen que ser de la factura de ESTA
+        // cuenta. Sin esto, un id ajeno en la query pagaria otra deuda.
+        $factura = $cuenta['factura'];
 
         if (!$factura || $cuotas->first()->cco_venid !== $factura->ven_id) {
             return response()->json(['message' => 'Cuota no encontrada'], 404);
         }
 
         $datos    = $this->service->datosDePago();
-        $sucursal = $pedido->entrega?->sucursal ?? $pedido->sucursal;
+        $sucursal = $cuenta['sucursal'];
 
         return response()->json([
-            'pedido'  => ['numero' => $pedido->ped_numero],
+            'pedido'  => ['numero' => $cuenta['numero']],
+            'origen'  => $tipo,
             'factura' => ['numero' => $factura->ven_nrodoc],
 
             'cuotas' => $cuotas->map(fn (CtaCobrar $c) => [
@@ -270,15 +283,15 @@ class MisCuotasController extends Controller
     }
 
     /** GET /api/tienda/cuotas/pedido/{numero}/factura */
-    public function factura(Request $request, string $numero)
+    public function factura(Request $request, string $numero, string $tipo = self::PEDIDO)
     {
-        $pedido = $this->pedidoDelCliente($request, $numero);
+        $cuenta = $this->cuentaDeCredito($request, $tipo, $numero);
 
-        if (!$pedido) {
-            abort(404, 'Pedido no encontrado');
+        if ($cuenta instanceof JsonResponse) {
+            abort($cuenta->getStatusCode(), $cuenta->getData()->message ?? 'No encontrado');
         }
 
-        $factura = $pedido->factura()->with('fe')->first();
+        $factura = $cuenta['factura']?->load('fe');
         $ruta    = $factura ? $this->rutaPdfFactura($factura) : null;
 
         if (!$ruta) {
@@ -301,14 +314,22 @@ class MisCuotasController extends Controller
      */
     private function resultado(CuotaPago $pago): array
     {
-        $pago->loadMissing('detalle.cuota.factura.pedido.entrega.sucursal', 'detalle.cuota.factura.pedido.sucursal');
+        $pago->loadMissing(
+            'detalle.cuota.factura.pedido.entrega.sucursal',
+            'detalle.cuota.factura.pedido.sucursal',
+            'detalle.cuota.factura.servicio.sucursal',
+        );
 
-        $pedido   = $pago->detalle->first()?->cuota?->factura?->pedido;
-        $sucursal = $pedido?->entrega?->sucursal ?? $pedido?->sucursal;
+        $factura  = $pago->detalle->first()?->cuota?->factura;
+        $pedido   = $factura?->pedido;
+        $servicio = $factura?->servicio;
+        $sucursal = $pedido
+            ? ($pedido->entrega?->sucursal ?? $pedido->sucursal)
+            : $servicio?->sucursal;
 
         $recurso = new ResultadoPagoCuotaResource(
             $pago,
-            (string) ($pedido?->ped_numero ?? ''),
+            (string) ($pedido?->ped_numero ?? $servicio?->sse_numero ?? ''),
             $sucursal ? [
                 'nombre'    => $sucursal->suc_nombre,
                 'direccion' => $sucursal->suc_direccion,
@@ -319,11 +340,86 @@ class MisCuotasController extends Controller
         return $recurso->resolve();
     }
 
+    /**
+     * Cuenta a crédito del cliente: un pedido a crédito o un servicio técnico
+     * financiado. Devuelve los datos que necesitan las pantallas de "Mis
+     * cuotas" con la misma forma para los dos orígenes, o la respuesta de error.
+     *
+     * @return array{numero: string, factura: ?VentaCab, contexto: array, sucursal: mixed, solicitud: mixed}|JsonResponse
+     */
+    private function cuentaDeCredito(Request $request, string $tipo, string $numero): array|JsonResponse
+    {
+        if ($tipo === self::SERVICIO) {
+            $cliId = $this->clienteId($request);
+
+            $servicio = $cliId
+                ? SolicitudServicio::with('sucursal')->where('sse_numero', $numero)->where('sse_cliid', $cliId)->first()
+                : null;
+
+            if (!$servicio) {
+                return response()->json(['message' => 'Servicio no encontrado'], 404);
+            }
+
+            $factura = $servicio->factura()->first();
+
+            if (!$factura?->esACredito()) {
+                return response()->json(['message' => 'Este servicio no se facturó a crédito.'], 409);
+            }
+
+            return [
+                'numero'    => $servicio->sse_numero,
+                'factura'   => $factura,
+                'contexto'  => $this->contextoServicio($servicio, $factura),
+                'sucursal'  => $servicio->sucursal,
+                'solicitud' => $factura->solicitudCreditoOrigen(),
+            ];
+        }
+
+        $pedido = $this->pedidoDeCredito($request, $numero);
+
+        if ($pedido instanceof JsonResponse) {
+            return $pedido;
+        }
+
+        return [
+            'numero'    => $pedido->ped_numero,
+            'factura'   => $pedido->factura()->first(),
+            'contexto'  => $this->contextoPedido($pedido),
+            'sucursal'  => $pedido->entrega?->sucursal ?? $pedido->sucursal,
+            'solicitud' => $pedido->solicitudCredito,
+        ];
+    }
+
+    /** Mismas claves que contextoPedido(): la pantalla no distingue el origen. */
+    private function contextoServicio(SolicitudServicio $s, VentaCab $factura): array
+    {
+        return [
+            'origen' => self::SERVICIO,
+            'pedido' => [
+                'numero' => $s->sse_numero,
+                'creado' => $s->sse_creado?->toIso8601String(),
+            ],
+            'resumen_compra' => [
+                'subtotal'    => (float) $factura->ven_total,
+                'impuestos'   => (float) $factura->ven_totiva,
+                'costo_envio' => 0.0,
+                'total'       => (float) $factura->ven_total,
+                'es_retiro'   => true,
+            ],
+            'facturacion' => [
+                'razon_social'   => $factura->ven_razonsocial,
+                'tipo_documento' => $factura->ven_ruc ? 'RUC' : 'CI',
+                'nro_documento'  => $factura->ven_ruc ?: $factura->ven_ci,
+            ],
+        ];
+    }
+
     private function contextoPedido(Pedido $pedido): array
     {
         $pedido->loadMissing(['facturacion', 'tipoEntrega', 'solicitudCredito.detalles']);
 
         return [
+            'origen' => self::PEDIDO,
             'pedido' => [
                 'numero' => $pedido->ped_numero,
                 'creado' => $pedido->ped_creado?->toIso8601String(),

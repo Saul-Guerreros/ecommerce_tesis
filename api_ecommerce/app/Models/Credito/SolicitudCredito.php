@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Configuracion\Deposito;
 
 use App\Models\Pedido\Pedido;
+use App\Models\Servicio\SolicitudServicio;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 
@@ -23,6 +24,10 @@ class SolicitudCredito extends Model
 
     const CREATED_AT = 'scr_creado';
     const UPDATED_AT = 'scr_actual';
+
+    /** Origen de la carga: el cliente en la tienda o el cajero en el local. */
+    public const CANAL_WEB       = 'WEB';
+    public const CANAL_MOSTRADOR = 'MOSTRADOR';
 
     public const VIVIENDA_PROPIA    = 'PROPIA';
     public const VIVIENDA_ALQUILER  = 'ALQUILER';
@@ -85,6 +90,9 @@ class SolicitudCredito extends Model
         'scr_fecpri', 'scr_vighas',
         'scr_motrec', 'scr_detrec', 'scr_fecdec', 'scr_usudec',
         'scr_fecace', 'scr_lugfir', 'scr_depid', 'scr_fecres',
+
+        // ---------- Crédito de servicio técnico ----------
+        'scr_sseid', 'scr_canal',
     ];
 
     protected $casts = [
@@ -113,6 +121,7 @@ class SolicitudCredito extends Model
         'scr_usudec' => 'integer',
         'scr_fecace' => 'datetime',
         'scr_depid' => 'integer',
+        'scr_sseid' => 'integer',
         'scr_fecres' => 'datetime',
     ];
 
@@ -189,6 +198,23 @@ class SolicitudCredito extends Model
     }
 
     /** Pedido generado a partir de esta solicitud (existe solo en estado CONVERTIDA). */
+    /** Servicio técnico que se financia (NULL = crédito de productos). */
+    public function servicio(): BelongsTo
+    {
+        return $this->belongsTo(SolicitudServicio::class, 'scr_sseid', 'sse_id');
+    }
+
+    /** La solicitud financia un servicio técnico, no productos del carrito. */
+    public function esDeServicio(): bool
+    {
+        return $this->scr_sseid !== null;
+    }
+
+    public function esDeMostrador(): bool
+    {
+        return $this->scr_canal === self::CANAL_MOSTRADOR;
+    }
+
     public function pedido(): HasOne
     {
         return $this->hasOne(Pedido::class, 'ped_scrid', 'scr_id');

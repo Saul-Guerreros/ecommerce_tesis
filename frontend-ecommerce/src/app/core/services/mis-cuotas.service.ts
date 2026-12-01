@@ -8,6 +8,20 @@ import {
   ConfigPagoCuotasResponse, RegistrarPagoCuotasRequest, ResultadoPagoCuota,
 } from '../models/cuota-pago.model';
 
+/**
+ * Una cuenta a crédito es un pedido (PED-...) o un servicio técnico
+ * financiado (SS-...). Las pantallas son las mismas: solo cambia el
+ * endpoint y cómo se nombra la cuenta.
+ */
+export function esServicio(numero: string | null | undefined): boolean {
+  return (numero ?? '').startsWith('SS-');
+}
+
+/** "Pedido Nº PED-..." o "Servicio técnico Nº SS-...". */
+export function etiquetaCuenta(numero: string | null | undefined): string {
+  return esServicio(numero) ? 'Servicio técnico Nº' : 'Pedido Nº';
+}
+
 @Injectable({ providedIn: 'root' })
 export class MisCuotasService {
   private base = `${URL_SERVICIOS}/tienda`;
@@ -20,7 +34,7 @@ export class MisCuotasService {
   }
 
   getCuotas(numeroPedido: string): Observable<MisCuotasRespuesta> {
-    return this.http.get<MisCuotasRespuesta>(`${this.base}/cuotas/pedido/${numeroPedido}`);
+    return this.http.get<MisCuotasRespuesta>(`${this.base}/cuotas/${this.tramo(numeroPedido)}/${numeroPedido}`);
   }
 
   /**
@@ -30,7 +44,7 @@ export class MisCuotasService {
    */
   configPago(numeroPedido: string, cuotas: number[]): Observable<ConfigPagoCuotasResponse> {
     return this.http.get<ConfigPagoCuotasResponse>(
-      `${this.base}/cuotas/pedido/${numeroPedido}/pago`,
+      `${this.base}/cuotas/${this.tramo(numeroPedido)}/${numeroPedido}/pago`,
       { params: { cuotas: cuotas.join(',') } },
     );
   }
@@ -84,7 +98,12 @@ export class MisCuotasService {
   }
 
   urlFactura(numeroPedido: string): string {
-    return `${this.base}/cuotas/pedido/${numeroPedido}/factura`;
+    return `${this.base}/cuotas/${this.tramo(numeroPedido)}/${numeroPedido}/factura`;
+  }
+
+  /** Segmento de la API según el origen de la cuenta. */
+  private tramo(numero: string): 'pedido' | 'servicio' {
+    return esServicio(numero) ? 'servicio' : 'pedido';
   }
 
   private adjuntarCheque(fd: FormData, prefijo: string, cheque: ChequeDeclarado): void {

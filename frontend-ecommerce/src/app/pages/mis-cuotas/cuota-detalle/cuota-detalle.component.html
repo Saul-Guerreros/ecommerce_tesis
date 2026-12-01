@@ -18,7 +18,7 @@
 
           <div class="uk-flex uk-flex-between uk-flex-middle uk-flex-wrap">
             <div>
-              <h3 class="uk-margin-remove-bottom">Cuotas del pedido Nº {{ d.pedido.numero }}</h3>
+              <h3 class="uk-margin-remove-bottom">Cuotas del {{ esServicio(d.pedido.numero) ? 'servicio técnico' : 'pedido' }} Nº {{ d.pedido.numero }}</h3>
               <p class="uk-text-meta uk-margin-remove-top" *ngIf="d.factura">
                 Factura {{ d.factura.numero }}
                 <ng-container *ngIf="d.factura.fecha">
@@ -26,8 +26,9 @@
                 </ng-container>
               </p>
             </div>
-            <a class="uk-link-text uk-text-small" [routerLink]="['/mis-pedidos', d.pedido.numero]">
-              Ver el pedido <span uk-icon="icon: chevron-right; ratio: 0.8"></span>
+            <a class="uk-link-text uk-text-small"
+               [routerLink]="[esServicio(d.pedido.numero) ? '/mis-servicios' : '/mis-pedidos', d.pedido.numero]">
+              Ver el {{ esServicio(d.pedido.numero) ? 'servicio' : 'pedido' }} <span uk-icon="icon: chevron-right; ratio: 0.8"></span>
             </a>
           </div>
 
@@ -223,7 +224,7 @@
       <!-- ===== Columna lateral ===== -->
       <div>
         <div class="uk-card uk-card-default uk-card-body ck-resumen uk-margin">
-          <h4 class="uk-card-title">Resumen de Compra</h4>
+          <h4 class="uk-card-title">{{ esServicio(d.pedido.numero) ? 'Resumen del servicio' : 'Resumen de Compra' }}</h4>
 
           <div class="uk-flex uk-flex-between">
             <span>Subtotal</span>

@@ -18,7 +18,10 @@ use App\Http\Resources\Credito\SolicitudPersonalResource;
 use App\Http\Resources\Credito\SolicitudReferenciaResource;
 use App\Http\Resources\Credito\TipoProfesionResource;
 use App\Models\Usuario;
+use App\Services\Credito\CreditoServicioService;
 use App\Services\Credito\OfertaCreditoService;
+use App\Models\Servicio\SolicitudServicio;
+use Illuminate\Http\Request;
 use App\Services\Credito\SolicitudBorradorService;
 use App\Services\Credito\SolicitudService;
 use Illuminate\Http\JsonResponse;
@@ -41,15 +44,17 @@ class SolicitudCreditoController extends Controller
         private SolicitudBorradorService $borrador,
         private SolicitudService $servicio,
         private OfertaCreditoService $ofertas,
+        private CreditoServicioService $creditoServicio,
     ) {
         $this->middleware('auth:api');
     }
 
     // ---------- Configuración inicial (catálogos + precarga de perfil) ----------
 
-    public function config(): JsonResponse
+    public function config(Request $request): JsonResponse
     {
         $usuario = $this->clienteAutenticado();
+        $origen  = $this->origenServicio($request, $usuario);
         $datos   = $this->borrador->datosIniciales($usuario);
         $temporal = $this->borrador->borrador($usuario);
 
@@ -63,7 +68,11 @@ class SolicitudCreditoController extends Controller
 
             // Totales del credito para el panel lateral del wizard,
             // visible en los 4 pasos (no solo en Confirmacion).
-            'resumen' => $this->servicio->resumenDelCarrito($usuario),
+            'resumen' => $origen
+                ? $this->creditoServicio->resumen($origen['servicio'], $origen['cuotas'])
+                : $this->servicio->resumenDelCarrito($usuario),
+            // Crédito de servicio técnico: lo que se financia (null = carrito).
+            'servicio' => $origen ? $this->creditoServicio->datosServicio($origen['servicio']) : null,
 
             // El frontend usa esto para saltar directo al paso correcto
             // si el cliente vuelve a entrar con un borrador a medias.
@@ -119,9 +128,24 @@ class SolicitudCreditoController extends Controller
 
     // ---------- Paso 4: Confirmar solicitud ----------
 
-    public function configConfirmacion(): JsonResponse
+    public function configConfirmacion(Request $request): JsonResponse
     {
         $usuario = $this->clienteAutenticado();
+        $origen  = $this->origenServicio($request, $usuario);
+
+        if ($origen) {
+            $temporal = $this->borrador->borradorCompletoOFallar($usuario);
+
+            return response()->json([
+                'personal'    => new SolicitudPersonalResource($temporal->stm_person),
+                'laboral'     => new SolicitudLaboralResource($temporal->stm_labora),
+                'referencias' => SolicitudReferenciaResource::collection($temporal->stm_refere),
+                'resumen'     => $this->creditoServicio->resumen($origen['servicio'], $origen['cuotas']),
+                'items'       => [],
+                'servicio'    => $this->creditoServicio->datosServicio($origen['servicio']),
+            ], 200);
+        }
+
         $datos   = $this->servicio->datosConfirmacion($usuario);
 
         return response()->json([
@@ -136,7 +160,10 @@ class SolicitudCreditoController extends Controller
     public function generar(GenerarSolicitudRequest $request): JsonResponse
     {
         $usuario   = $this->clienteAutenticado();
-        $solicitud = $this->servicio->generar($usuario);
+        $origen    = $this->origenServicio($request, $usuario);
+        $solicitud = $origen
+            ? $this->creditoServicio->generarWeb($usuario, $origen['servicio'], $origen['cuotas'])
+            : $this->servicio->generar($usuario);
 
         $solicitud->load(['estado', 'ciudad.departamento', 'profesion', 'tipoProfesion', 'detalles', 'referencias']);
 
@@ -233,6 +260,55 @@ class SolicitudCreditoController extends Controller
                 \App\Models\Credito\EstadoSolicitud::where('esc_estado', 1)->orderBy('esc_orden')->get()
             ),
         ], 200);
+    }
+
+    // ---------- Crédito de servicio técnico ----------
+
+    /** GET /api/tienda/servicios/{numero}/credito — planes y estado del crédito del servicio. */
+    public function servicio(string $numero): JsonResponse
+    {
+        $usuario = $this->clienteAutenticado();
+
+        return response()->json([
+            'data' => $this->creditoServicio->evaluar($this->servicioDelCliente($usuario, $numero)),
+        ], 200);
+    }
+
+    /**
+     * El wizard trae ?servicio=SS-...&cuotas=N cuando financia un servicio
+     * técnico. Sin esos parámetros es el crédito del carrito, como siempre.
+     *
+     * @return array{servicio: SolicitudServicio, cuotas: int}|null
+     */
+    private function origenServicio(Request $request, Usuario $usuario): ?array
+    {
+        $numero = $request->input('servicio');
+
+        if (! $numero) {
+            return null;
+        }
+
+        $datos = $request->validate([
+            'servicio' => ['string', 'regex:/^SS-[0-9]{4}-[0-9]+$/'],
+            'cuotas'   => ['required', 'integer', 'min:2', 'max:36'],
+        ], [
+            'cuotas.required' => 'Elegí un plan de cuotas para el servicio.',
+        ]);
+
+        return [
+            'servicio' => $this->servicioDelCliente($usuario, $datos['servicio']),
+            'cuotas'   => (int) $datos['cuotas'],
+        ];
+    }
+
+    private function servicioDelCliente(Usuario $usuario, string $numero): SolicitudServicio
+    {
+        $cliente = $usuario->persona?->cliente;
+        abort_if(! $cliente, 422, 'Tu cuenta todavía no tiene un perfil de cliente asociado.');
+
+        return SolicitudServicio::where('sse_cliid', $cliente->cli_id)
+            ->where('sse_numero', $numero)
+            ->firstOrFail();
     }
 
     private function clienteAutenticado(): Usuario

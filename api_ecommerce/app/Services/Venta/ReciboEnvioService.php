@@ -137,7 +137,7 @@ class ReciboEnvioService
      */
     private function conceptos(Recibo $recibo, int $total): array
     {
-        $desglose = $this->composicion->porCuota($recibo->factura->pedido?->solicitudCredito);
+        $desglose = $this->composicion->porCuota($recibo->factura->solicitudCreditoOrigen());
         $filas    = [];
 
         foreach ($recibo->detalle->sortBy(fn ($l) => $l->cuota?->cco_nrocuo) as $linea) {

@@ -217,6 +217,10 @@ class CheckoutCreditoService
     {
         $codigo = $solicitud->estado?->esc_codigo;
 
+        if ($solicitud->esDeServicio()) {
+            abort(409, 'Este crédito es de un servicio técnico: la factura a crédito se emite al retirar el equipo en el local.');
+        }
+
         if ($codigo === EstadoSolicitud::CONVERTIDA) {
             abort(409, 'Esta solicitud ya generó su pedido.');
         }

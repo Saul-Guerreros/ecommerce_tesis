@@ -14,6 +14,7 @@ import {
 } from '../models/solicitud-credito-detalle.model';
 import { SolicitudesCreditoService } from '../service/solicitudes-credito.service';
 import { CambiarPlanComponent } from '../cambiar-plan/cambiar-plan.component';
+import { CreditoServicioService } from '../../credito-servicio/service/credito-servicio.service';
 
 type Pestana = 'resumen' | 'solicitante' | 'laboral' | 'referencias' | 'compra' | 'evaluacion';
 
@@ -67,7 +68,35 @@ export class DetalleSolicitudCreditoComponent implements OnInit {
     private toastr: ToastrService,
     private router: Router,
     private ruta: ActivatedRoute,
+    private creditoServicio: CreditoServicioService,
   ) {}
+
+  /** La solicitud financia un servicio técnico (una sola línea, sin producto). */
+  get esServicio(): boolean {
+    return this.solicitud?.origen?.tipo === 'SERVICIO';
+  }
+
+  /** Crédito de servicio: el cliente firmó (o rechazó) la oferta en el local. */
+  responderEnMostrador(acepta: boolean): void {
+    if (!this.solicitud || this.procesando) return;
+    const mensaje = acepta
+      ? '¿Registrar que el cliente aceptó y firmó la oferta en el local?'
+      : '¿Registrar que el cliente rechazó la oferta? La solicitud se anula.';
+    if (!confirm(mensaje)) return;
+
+    this.procesando = true;
+    const id = this.solicitud.scr_id;
+    const peticion = acepta ? this.creditoServicio.aceptarEnMostrador(id) : this.creditoServicio.rechazarEnMostrador(id);
+
+    peticion.subscribe({
+      next: (res) => {
+        this.toastr.success(res.message, 'Crédito de servicio');
+        this.procesando = false;
+        this.cargar(id);
+      },
+      error: (err) => this.fallo(err, 'No se pudo registrar la respuesta del cliente'),
+    });
+  }
 
   ngOnInit(): void {
     const id = Number(this.ruta.snapshot.paramMap.get('id'));

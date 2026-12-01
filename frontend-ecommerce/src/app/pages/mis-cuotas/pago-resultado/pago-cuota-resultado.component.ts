@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { MedioResultadoCuota, ResultadoPagoCuota } from '../../../core/models/cuota-pago.model';
-import { MisCuotasService } from '../../../core/services/mis-cuotas.service';
+import { MisCuotasService, esServicio, etiquetaCuenta } from '../../../core/services/mis-cuotas.service';
 
 /**
  * Pantalla final del pago de cuotas.
@@ -24,6 +24,10 @@ import { MisCuotasService } from '../../../core/services/mis-cuotas.service';
   styleUrl: './pago-cuota-resultado.component.css',
 })
 export class PagoCuotaResultadoComponent implements OnInit {
+  /** Pedido o servicio técnico: mismas pantallas, distinto nombre. */
+  readonly etiquetaCuenta = etiquetaCuenta;
+  readonly esServicio = esServicio;
+
   numero = '';
   cpaId = 0;
   resultado!: ResultadoPagoCuota;

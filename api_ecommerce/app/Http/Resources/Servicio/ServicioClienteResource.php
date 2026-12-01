@@ -195,7 +195,11 @@ class ServicioClienteResource extends JsonResource
     {
         $estadoPago = app(EstadoPagoServicioService::class);
 
-        if (!$estadoPago->admitePagos($this->resource) && $this->pagos->isEmpty()) {
+        // Financiado (crédito en curso o factura a crédito): no admite pagos,
+        // pero el bloque se muestra para ver el crédito y la factura.
+        $financiado = !$this->sse_garant && $estadoPago->financiado($this->resource);
+
+        if (!$estadoPago->admitePagos($this->resource) && $this->pagos->isEmpty() && !$financiado) {
             return null;
         }
 
@@ -211,6 +215,7 @@ class ServicioClienteResource extends JsonResource
             'cheque_pendiente' => $resumen['cheque_pendiente'],
               'cheque'  => $this->plazoCheque(),
             'saldo'   => $resumen['saldo'],
+            'financiado' => $financiado,
             'pagable' => $this->estadoServicio?->ets_codigo === 'LISTA'
                 && $resumen['admite_pagos'] && $resumen['saldo'] > 0,
             'pagos'   => $this->pagos->map(fn ($p) => (new ServicioPagoClienteResource($p, $this->sse_numero))->resolve())->values(),

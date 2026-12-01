@@ -155,3 +155,11 @@
   text-align: left;
   font-size: 0.9rem;
 }
+/* Producto sin imagen: ícono en vez de una imagen rota */
+.ck-conf-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  background: #f8f8f8;
+}

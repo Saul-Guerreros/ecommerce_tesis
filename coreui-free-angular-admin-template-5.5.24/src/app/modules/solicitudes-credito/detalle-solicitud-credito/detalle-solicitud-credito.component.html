@@ -10,6 +10,9 @@
     <div>
       <strong>SOLICITUD {{ s.numero }}</strong>
       <c-badge [color]="colorEstado(s.estado.codigo)" class="ms-2">{{ s.estado.descripcion }}</c-badge>
+      <c-badge color="info" class="ms-2" *ngIf="esServicio">
+        Servicio técnico {{ s.origen?.servicio }}{{ s.origen?.canal === 'MOSTRADOR' ? ' · cargada en el local' : '' }}
+      </c-badge>
     </div>
 
     <div class="d-flex gap-2 flex-wrap">
@@ -35,6 +38,16 @@
               [disabled]="procesando" (click)="irADecidir('RECHAZAR')">
         Rechazar
       </button>
+
+      <!-- Crédito de servicio: el cliente responde la oferta firmando en el local -->
+      <ng-container *ngIf="s.acciones.puede_responder_mostrador">
+        <button cButton size="sm" color="success" variant="outline" [disabled]="procesando" (click)="responderEnMostrador(true)">
+          Cliente aceptó en el local
+        </button>
+        <button cButton size="sm" color="danger" variant="outline" [disabled]="procesando" (click)="responderEnMostrador(false)">
+          Cliente rechazó
+        </button>
+      </ng-container>
     </div>
   </c-card-header>
 
@@ -51,7 +64,7 @@
       <c-nav-item><a cNavLink role="button" [active]="pestana === 'solicitante'" (click)="pestana = 'solicitante'">Solicitante</a></c-nav-item>
       <c-nav-item><a cNavLink role="button" [active]="pestana === 'laboral'" (click)="pestana = 'laboral'">Laboral</a></c-nav-item>
       <c-nav-item><a cNavLink role="button" [active]="pestana === 'referencias'" (click)="pestana = 'referencias'">Referencias</a></c-nav-item>
-      <c-nav-item><a cNavLink role="button" [active]="pestana === 'compra'" (click)="pestana = 'compra'">Compra y plan</a></c-nav-item>
+      <c-nav-item><a cNavLink role="button" [active]="pestana === 'compra'" (click)="pestana = 'compra'">{{ esServicio ? 'Servicio y plan' : 'Compra y plan' }}</a></c-nav-item>
       <c-nav-item><a cNavLink role="button" [active]="pestana === 'evaluacion'" (click)="pestana = 'evaluacion'">Evaluación</a></c-nav-item>
     </c-nav>
 
@@ -250,7 +263,7 @@
         <table cTable hover align="middle" class="mb-0">
           <thead>
             <tr>
-              <th>Producto</th>
+              <th>{{ esServicio ? 'Servicio' : 'Producto' }}</th>
               <th class="text-center">Cant.</th>
               <th class="text-end">Contado c/u</th>
               <th class="text-center">Plan</th>

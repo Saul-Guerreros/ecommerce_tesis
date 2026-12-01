@@ -48,7 +48,9 @@ class SolicitudOfertaResource extends JsonResource
                 'vigencia_dias'    => $this->vigenciaDias(),
                 'dias_restantes'   => $this->diasRestantesOferta(),
                 'puede_responder'  => $this->ofertaVigente(),
-                'puede_continuar'  => $this->puedeContinuarCheckout(),
+                // El crédito de servicio técnico no tiene checkout: la
+                // factura a crédito se emite al retirar el equipo en el local.
+                'puede_continuar'  => ! $this->esDeServicio() && $this->puedeContinuarCheckout(),
                 'vencida'          => $this->plazoVencido(),
                 'fecha_decision'   => $this->scr_fecdec?->format('d/m/Y H:i'),
                 'fecha_aceptacion' => $this->scr_fecace?->format('d/m/Y H:i'),

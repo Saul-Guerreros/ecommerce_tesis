@@ -53,7 +53,12 @@ class OfertaCreditoService
                 $q->where(function ($q) {
                     $q->whereHas('estado', fn ($e) => $e->where('esc_codigo', EstadoSolicitud::APROBADA))
                       ->whereNull('scr_fecace');
-                })->orWhereHas('estado', fn ($e) => $e->where('esc_codigo', EstadoSolicitud::ACEPTADA));
+                // ACEPTADA de un servicio técnico no le deja nada pendiente
+                // al cliente en la web: la factura se emite en el local.
+                })->orWhere(function ($q) {
+                    $q->whereHas('estado', fn ($e) => $e->where('esc_codigo', EstadoSolicitud::ACEPTADA))
+                      ->whereNull('scr_sseid');
+                });
             })
             ->count();
     }
@@ -62,54 +67,85 @@ class OfertaCreditoService
     public function aceptar(Usuario $usuario, int $id): void
     {
         DB::transaction(function () use ($usuario, $id) {
-            $solicitud = $this->bloquear($usuario, $id);
-            $this->exigirOfertaPendiente($solicitud);
+            $this->transicionAceptar($this->bloquear($usuario, $id), $usuario, 'Oferta aceptada por el cliente.');
+        });
+    }
 
-            if (! $solicitud->ofertaVigente()) {
-                abort(409, $solicitud->scr_vighas
-                    ? 'La oferta venció el ' . $solicitud->scr_vighas->format('d/m/Y') . ' y ya no puede aceptarse.'
-                    : 'Esta solicitud no tiene una oferta vigente.');
-            }
-
-            $anterior = (int) $solicitud->scr_escid;
-            $nuevo    = EstadoSolicitud::porCodigo(EstadoSolicitud::ACEPTADA);
-
-            $solicitud->update([
-                'scr_escid'  => $nuevo->esc_id,
-                'scr_fecace' => now(),
-            ]);
-
-            $this->registrarHistorial(
-                $solicitud, $anterior, $nuevo->esc_id, $usuario,
-                'Oferta aceptada por el cliente.'
+    /**
+     * Crédito de servicio técnico: el cliente firma las condiciones en el
+     * local y el cajero registra la aceptación (cliente sin cuenta web o que
+     * prefiere hacerlo en persona). Mismas reglas que aceptar().
+     */
+    public function aceptarEnMostrador(int $id, Usuario $admin): void
+    {
+        DB::transaction(function () use ($id, $admin) {
+            $this->transicionAceptar(
+                $this->bloquearDeServicio($id),
+                $admin,
+                'Oferta aceptada por el cliente en el local (registró el cajero).'
             );
         });
+    }
+
+    /** Crédito de servicio técnico: el cliente rechaza la oferta en el local. */
+    public function rechazarEnMostrador(int $id, Usuario $admin): void
+    {
+        DB::transaction(function () use ($id, $admin) {
+            $this->transicionRechazar($this->bloquearDeServicio($id), $admin, 'en el local');
+        });
+    }
+
+    private function transicionAceptar(SolicitudCredito $solicitud, Usuario $usuario, string $observacion): void
+    {
+        $this->exigirOfertaPendiente($solicitud);
+
+        if (! $solicitud->ofertaVigente()) {
+            abort(409, $solicitud->scr_vighas
+                ? 'La oferta venció el ' . $solicitud->scr_vighas->format('d/m/Y') . ' y ya no puede aceptarse.'
+                : 'Esta solicitud no tiene una oferta vigente.');
+        }
+
+        $anterior = (int) $solicitud->scr_escid;
+        $nuevo    = EstadoSolicitud::porCodigo(EstadoSolicitud::ACEPTADA);
+
+        $solicitud->update([
+            'scr_escid'  => $nuevo->esc_id,
+            'scr_fecace' => now(),
+        ]);
+
+        $this->registrarHistorial($solicitud, $anterior, $nuevo->esc_id, $usuario, $observacion);
     }
 
     /** [Rechazar oferta]: APROBADA -> ANULADA, con liberación del stock. */
     public function rechazar(Usuario $usuario, int $id): void
     {
         DB::transaction(function () use ($usuario, $id) {
-            $solicitud = $this->bloquear($usuario, $id);
-            $this->exigirOfertaPendiente($solicitud);
-
-            $vencida  = $solicitud->ofertaVencida();
-            $anterior = (int) $solicitud->scr_escid;
-            $nuevo    = EstadoSolicitud::porCodigo(EstadoSolicitud::ANULADA);
-
-            $solicitud->update(['scr_escid' => $nuevo->esc_id]);
-
-            // Devuelve el stock apartado. Si el barrido creditos:expirar ya
-            // lo había liberado, scr_fecres es NULL y esto no hace nada.
-            $this->stock->liberar($solicitud);
-
-            $this->registrarHistorial(
-                $solicitud, $anterior, $nuevo->esc_id, $usuario,
-                $vencida
-                    ? 'Oferta vencida: solicitud anulada por el cliente.'
-                    : 'Oferta rechazada por el cliente.'
-            );
+            $this->transicionRechazar($this->bloquear($usuario, $id), $usuario, null);
         });
+    }
+
+    private function transicionRechazar(SolicitudCredito $solicitud, Usuario $usuario, ?string $donde): void
+    {
+        $this->exigirOfertaPendiente($solicitud);
+
+        $vencida  = $solicitud->ofertaVencida();
+        $anterior = (int) $solicitud->scr_escid;
+        $nuevo    = EstadoSolicitud::porCodigo(EstadoSolicitud::ANULADA);
+
+        $solicitud->update(['scr_escid' => $nuevo->esc_id]);
+
+        // Devuelve el stock apartado. Si el barrido creditos:expirar ya
+        // lo había liberado, scr_fecres es NULL y esto no hace nada.
+        $this->stock->liberar($solicitud);
+
+        $sufijo = $donde ? " {$donde}" : '';
+
+        $this->registrarHistorial(
+            $solicitud, $anterior, $nuevo->esc_id, $usuario,
+            $vencida
+                ? "Oferta vencida: solicitud anulada por el cliente{$sufijo}."
+                : "Oferta rechazada por el cliente{$sufijo}."
+        );
     }
 
     // ====================================================================
@@ -137,6 +173,20 @@ class OfertaCreditoService
             ->findOrFail($id);
 
         // El estado se lee DESPUÉS de tomar el bloqueo.
+        return $solicitud->load('estado');
+    }
+
+    /** Solicitud de crédito de servicio técnico, con bloqueo (uso del panel). */
+    private function bloquearDeServicio(int $id): SolicitudCredito
+    {
+        $solicitud = SolicitudCredito::lockForUpdate()->findOrFail($id);
+
+        abort_if(
+            ! $solicitud->esDeServicio(),
+            409,
+            'Solo las solicitudes de crédito de servicio técnico se aceptan o rechazan en el local.'
+        );
+
         return $solicitud->load('estado');
     }
 

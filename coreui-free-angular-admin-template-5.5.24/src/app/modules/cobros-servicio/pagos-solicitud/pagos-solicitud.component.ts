@@ -12,6 +12,7 @@ import { FacturaServicioComponent } from '../factura-servicio/factura-servicio.c
 import { GenerarFacturaServicioComponent, ModoFactura } from '../generar-factura-servicio/generar-factura-servicio.component';
 import { DevolucionServicioComponent } from '../devolucion-servicio/devolucion-servicio.component';
 import { ChequesServicioComponent } from '../cheques-servicio/cheques-servicio.component';
+import { CreditoServicioPanelComponent } from '../../credito-servicio/credito-servicio-panel/credito-servicio-panel.component';
 
 
 /**
@@ -34,6 +35,7 @@ import { ChequesServicioComponent } from '../cheques-servicio/cheques-servicio.c
     CommonModule, FormsModule, BadgeModule, ButtonModule, FormModule, ModalModule, SpinnerModule, TableModule,
     ValidarComprobanteServicioComponent, RechazarPagoServicioComponent, RegistrarCobroComponent,
     FacturaServicioComponent, GenerarFacturaServicioComponent, DevolucionServicioComponent, ChequesServicioComponent,
+    CreditoServicioPanelComponent,
   ],
   templateUrl: './pagos-solicitud.component.html',
 })
@@ -86,8 +88,18 @@ export class PagosSolicitudComponent implements OnChanges, OnDestroy {
     });
   }
 
+  /** Se incrementa en cada lectura: el panel de crédito se relee junto con los pagos. */
+  refrescoCredito = 0;
+
+  /** El panel de crédito emitió la factura o cambió el crédito: se releen los pagos. */
+  onCreditoActualizado(): void {
+    this.recargar();
+    this.actualizado.emit();
+  }
+
   private aplicar(d: CobroDetalle): void {
     this.detalle = d;
+    this.refrescoCredito++;
     this.programarEspera();
   }
 

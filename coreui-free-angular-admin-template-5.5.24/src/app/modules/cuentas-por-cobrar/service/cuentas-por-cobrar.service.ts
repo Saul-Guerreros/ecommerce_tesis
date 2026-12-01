@@ -39,6 +39,7 @@ export class CuentasPorCobrarService {
     if (filtros.estado) params = params.set('estado', filtros.estado);
     if (filtros.desde) params = params.set('desde', filtros.desde);
     if (filtros.hasta) params = params.set('hasta', filtros.hasta);
+    if (filtros.origen) params = params.set('origen', filtros.origen);
 
     return this.http.get<CarteraPaginada>(this.apiUrl, { params });
   }

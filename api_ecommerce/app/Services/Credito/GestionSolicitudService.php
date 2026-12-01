@@ -4,6 +4,7 @@ namespace App\Services\Credito;
 
 use App\Models\Carrito\ConfiguracionCuota;
 use App\Models\Credito\EstadoSolicitud;
+use App\Models\Credito\PlanCuotaServicio;
 use App\Models\Credito\SolicitudCredito;
 use App\Models\Credito\SolicitudCreditoCuota;
 use App\Models\Credito\SolicitudCreditoHistorial;
@@ -29,7 +30,7 @@ use Illuminate\Validation\ValidationException;
 class GestionSolicitudService
 {
     /** Relaciones del listado: lo justo para pintar la fila. */
-    public const CON_LISTA = ['estado'];
+    public const CON_LISTA = ['estado', 'servicio:sse_id,sse_numero'];
 
     /** Relaciones del detalle. Sin esto, las 6 pestañas son un N+1. */
     public const CON_DETALLE = [
@@ -45,6 +46,8 @@ class GestionSolicitudService
         'historial.usuario.persona',
         'usuarioDecision.persona',
         'cliente.persona',
+        'servicio:sse_id,sse_numero,sse_total,sse_etsid',
+        'servicio.estadoServicio',
     ];
 
     public function __construct(
@@ -127,6 +130,21 @@ class GestionSolicitudService
     {
         $detalle = $solicitud->detalles()->where('scd_id', $detalleId)->firstOrFail();
         $precio  = (float) $detalle->scd_preuni;
+
+        // Crédito de servicio técnico: la línea no es un producto, los planes
+        // salen de plan_cuota_servicio y el monto es el saldo financiado.
+        if ($solicitud->esDeServicio()) {
+            return PlanCuotaServicio::paraMonto($precio)->get()
+                ->map(fn (PlanCuotaServicio $plan) => [
+                    'cantidad'    => (int) $plan->pcs_cantidad,
+                    'recargo_pct' => (float) $plan->pcs_recargo_pct,
+                    'monto_cuota' => $plan->montoCuota($precio),
+                    'total_linea' => $plan->totalFinanciado($precio),
+                    'actual'      => (int) $plan->pcs_cantidad === (int) $detalle->scd_numcuo,
+                ])
+                ->values()
+                ->all();
+        }
 
         return ConfiguracionCuota::where('cfc_prdid', $detalle->scd_prdid)
             ->activas()
@@ -273,6 +291,15 @@ class GestionSolicitudService
         return DB::transaction(function () use ($solicitud, $detalleId, $cuotas) {
             $detalle = $solicitud->detalles()->where('scd_id', $detalleId)->firstOrFail();
 
+            if ($solicitud->esDeServicio()) {
+                $this->cambiarPlanServicio($detalle, $cuotas);
+                $solicitud->load('detalles');
+                $this->recalcularTotales($solicitud);
+                $this->persistirCronograma($solicitud);
+
+                return $this->detalle($solicitud->scr_id);
+            }
+
             $config = ConfiguracionCuota::where('cfc_prdid', $detalle->scd_prdid)
                 ->where('cfc_cantidad', $cuotas)
                 ->where('cfc_estado', true)
@@ -330,6 +357,30 @@ class GestionSolicitudService
      * criterio que SolicitudService::resumenCredito(), pero leyendo el
      * detalle congelado en vez del carrito (el carrito ya no existe).
      */
+    /** Línea del servicio técnico: mismo cálculo que al generar la solicitud. */
+    private function cambiarPlanServicio($detalle, int $cuotas): void
+    {
+        $monto = (float) $detalle->scd_preuni;
+
+        $plan = PlanCuotaServicio::paraMonto($monto)->where('pcs_cantidad', $cuotas)->first();
+
+        if (! $plan) {
+            throw ValidationException::withMessages([
+                'cuotas' => 'Ese plan de cuotas ya no está disponible para este servicio.',
+            ]);
+        }
+
+        $total = $plan->totalFinanciado($monto);
+
+        $detalle->update([
+            'scd_numcuo' => (int) $plan->pcs_cantidad,
+            'scd_recpct' => (float) $plan->pcs_recargo_pct,
+            'scd_moncuo' => $plan->montoCuota($monto),
+            'scd_subtot' => $total,
+            'scd_iva'    => round($total * 10 / 110),
+        ]);
+    }
+
     private function recalcularTotales(SolicitudCredito $solicitud): void
     {
         $detalles = $solicitud->detalles;

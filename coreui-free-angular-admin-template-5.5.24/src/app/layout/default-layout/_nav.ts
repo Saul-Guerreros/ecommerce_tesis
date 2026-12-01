@@ -151,6 +151,18 @@ export const navItems: INavData[] = [
     iconComponent: { name: 'cil-dollar' }
   },
   {
+    // Misma cartera de Cuentas a cobrar, filtrada por los servicios financiados.
+    name: 'Cuotas de servicios',
+    url: '/cuentas-por-cobrar',
+    linkProps: { queryParams: { origen: 'SERVICIO' } },
+    iconComponent: { name: 'cil-calendar' }
+  },
+  {
+    name: 'Planes de crédito',
+    url: '/planes-credito-servicio',
+    iconComponent: { name: 'cil-calculator' },
+  },
+  {
     name: 'Catálogos de servicio',
     url: '/servicios',
     iconComponent: { name: 'cil-settings' },

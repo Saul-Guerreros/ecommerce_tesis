@@ -388,7 +388,7 @@ class FacturaPayloadBuilder
      *
      * @throws PayloadInvalidoException
      */
-    private function credito(VentaCab $venta): array
+    protected function credito(VentaCab $venta): array
     {
         $cuotas = $venta->cuotas;
 

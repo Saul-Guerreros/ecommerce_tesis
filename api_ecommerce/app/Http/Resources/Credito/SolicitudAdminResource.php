@@ -94,6 +94,9 @@ class SolicitudAdminResource extends JsonResource
                 'puede_tomar'      => $this->puedeTomarse(),
                 'puede_decidir'    => $this->estaAbierta(),
                 'puede_editar'     => $this->estaAbierta(),
+                // Crédito de servicio técnico: el cliente puede aceptar o
+                // rechazar la oferta firmando en el local.
+                'puede_responder_mostrador' => $this->esDeServicio() && $this->ofertaVigente(),
             ],
         ]);
     }

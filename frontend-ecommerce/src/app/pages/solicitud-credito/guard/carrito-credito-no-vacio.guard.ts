@@ -3,6 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { CarritoService } from '../../../core/services/carrito.service';
+import { CreditoService } from '../../../core/services/credito.service';
 
 /**
  * Protege TODO el wizard de Solicitud de Crédito (/solicitar-credito y
@@ -19,6 +20,12 @@ export const carritoCreditoNoVacioGuard: CanActivateFn = () => {
   const carritoService = inject(CarritoService);
   const router = inject(Router);
   const toastr = inject(ToastrService);
+
+  // Crédito de servicio técnico: lo que se financia es el servicio elegido
+  // en "Mis servicios", no el carrito.
+  if (inject(CreditoService).origenServicio()) {
+    return true;
+  }
 
   return carritoService.cargar().pipe(
     map((resp) => {

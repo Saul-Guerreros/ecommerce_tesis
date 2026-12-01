@@ -1,0 +1,185 @@
+<ng-container *ngIf="visible && estado as e">
+  <hr />
+  <h6 class="text-muted text-uppercase small">Crédito</h6>
+
+  <!-- Facturado a crédito -->
+  <div class="small" *ngIf="e.factura_a_credito">
+    <c-badge color="primary" class="me-2">A crédito</c-badge>
+    El servicio se facturó a crédito: las cuotas se cobran desde
+    <a routerLink="/cuentas-por-cobrar">Cuentas a cobrar</a>.
+  </div>
+
+  <!-- Solicitud en curso -->
+  <div *ngIf="!e.factura_a_credito && e.solicitud as sol">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div class="small">
+        Solicitud <a [routerLink]="['/solicitudes-credito', sol.scr_id]"><strong>{{ sol.numero }}</strong></a>
+        <c-badge class="ms-2" [color]="colorEstado(sol.estado)">{{ sol.estado_desc }}</c-badge>
+        <span class="text-muted"> · {{ sol.canal === 'MOSTRADOR' ? 'Cargada en el local' : 'Pedida por la web' }}</span>
+        <div>
+          {{ sol.plazo }} cuotas de Gs. {{ formatoGs(sol.cuota) }} · total financiado Gs. {{ formatoGs(sol.total) }}
+          <span *ngIf="sol.vigencia" class="text-muted"> · vence {{ sol.vigencia | date:'dd/MM/yyyy' }}</span>
+        </div>
+        <div class="text-muted" *ngIf="sol.estado === 'PENDIENTE' || sol.estado === 'EN_REVISION'">
+          Se evalúa en <a [routerLink]="['/solicitudes-credito', sol.scr_id]">Gestión de créditos</a>.
+          Mientras tanto el servicio no se cobra al contado.
+        </div>
+        <div class="text-muted" *ngIf="sol.estado === 'ACEPTADA'">
+          El cliente aceptó la oferta: emití la factura a crédito al entregar el equipo.
+        </div>
+      </div>
+
+      <div class="text-nowrap">
+        <ng-container *ngIf="sol.estado === 'APROBADA' && sol.oferta_vigente">
+          <button cButton size="sm" color="success" class="me-2 text-white" [disabled]="procesando" (click)="aceptar()">
+            El cliente aceptó (firmó)
+          </button>
+          <button cButton size="sm" color="danger" variant="outline" class="me-2" [disabled]="procesando" (click)="rechazar()">
+            El cliente rechazó
+          </button>
+        </ng-container>
+        <button cButton size="sm" color="primary" class="text-white" *ngIf="sol.estado === 'ACEPTADA' && sol.plazo_vigente"
+                [disabled]="procesando" (click)="generarFactura()">
+          <c-spinner size="sm" *ngIf="procesando" class="me-1"></c-spinner>
+          Generar factura a crédito
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Se puede pedir crédito -->
+  <div *ngIf="e.permitido" class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div class="small">
+      Saldo financiable <strong>Gs. {{ formatoGs(e.monto) }}</strong>
+      <span *ngIf="e.anticipo > 0" class="text-muted"> (total Gs. {{ formatoGs(e.total) }} − anticipo Gs. {{ formatoGs(e.anticipo) }})</span>
+      <div class="text-muted">
+        Planes:
+        <span *ngFor="let p of e.planes; let ultimo = last">
+          {{ p.cantidad }} x Gs. {{ formatoGs(p.monto_cuota) }}<span *ngIf="!ultimo"> · </span>
+        </span>
+      </div>
+    </div>
+    <button cButton size="sm" color="info" class="text-white" (click)="abrirFormulario()">Solicitar crédito en el local</button>
+  </div>
+</ng-container>
+
+<!-- ============ Formulario de mostrador ============ -->
+<c-modal [visible]="formVisible" (visibleChange)="formVisible = $event" size="xl" backdrop="static" scrollable>
+  <c-modal-header>
+    <h5 cModalTitle>Solicitud de crédito en el local</h5>
+  </c-modal-header>
+  <c-modal-body>
+    <div class="text-center py-3" *ngIf="!catalogos"><c-spinner color="primary"></c-spinner></div>
+
+    <ng-container *ngIf="catalogos as c">
+      <div class="alert alert-danger py-2 small" *ngIf="erroresGenerales.length">
+        <div *ngFor="let m of erroresGenerales">{{ m }}</div>
+      </div>
+
+      <!-- Plan -->
+      <h6 class="text-muted text-uppercase small">Plan de cuotas</h6>
+      <div class="row g-2 mb-3" *ngIf="estado">
+        <div class="col-md-4" *ngFor="let p of estado.planes">
+          <label class="border rounded p-2 w-100 small" [class.border-primary]="form.cuotas === p.cantidad" style="cursor: pointer;">
+            <input type="radio" class="form-check-input me-1" name="cuotas" [value]="p.cantidad" [(ngModel)]="form.cuotas" />
+            <strong>{{ p.cantidad }} cuotas</strong> de Gs. {{ formatoGs(p.monto_cuota) }}
+            <div class="text-muted">Total Gs. {{ formatoGs(p.total) }} (+{{ p.recargo_pct }} %)</div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Datos personales -->
+      <h6 class="text-muted text-uppercase small">Datos personales</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-3"><label cLabel class="small">C.I. *</label><input cFormControl [(ngModel)]="form.scr_cedula" />
+          <div class="text-danger small" *ngIf="error('scr_cedula')">{{ error('scr_cedula') }}</div></div>
+        <div class="col-md-3"><label cLabel class="small">Nombres *</label><input cFormControl [(ngModel)]="form.scr_nombre" /></div>
+        <div class="col-md-3"><label cLabel class="small">Apellidos *</label><input cFormControl [(ngModel)]="form.scr_apelli" /></div>
+        <div class="col-md-3"><label cLabel class="small">Fecha de nacimiento *</label><input cFormControl type="date" [(ngModel)]="form.scr_fechna" />
+          <div class="text-danger small" *ngIf="error('scr_fechna')">{{ error('scr_fechna') }}</div></div>
+        <div class="col-md-3"><label cLabel class="small">Celular *</label><input cFormControl [(ngModel)]="form.scr_celula" /></div>
+        <div class="col-md-3"><label cLabel class="small">Correo (opcional)</label><input cFormControl type="email" [(ngModel)]="form.scr_email" /></div>
+        <div class="col-md-3"><label cLabel class="small">Estado civil *</label>
+          <select cSelect [(ngModel)]="form.scr_estciv">
+            <option value="">Seleccioná</option>
+            <option *ngFor="let ec of c.estados_civiles" [value]="ec">{{ etiqueta(ec) }}</option>
+          </select></div>
+        <div class="col-md-3"><label cLabel class="small">Vivienda *</label>
+          <select cSelect [(ngModel)]="form.scr_tipviv">
+            <option value="">Seleccioná</option>
+            <option *ngFor="let tv of c.tipos_vivienda" [value]="tv">{{ tv === 'PROPIA' ? 'Casa propia' : 'Alquiler' }}</option>
+          </select></div>
+        <ng-container *ngIf="form.scr_tipviv === 'PROPIA'">
+          <div class="col-md-6"><label cLabel class="small">Titular del servicio ANDE/ESSAP</label><input cFormControl [(ngModel)]="form.scr_sertit" /></div>
+          <div class="col-md-6"><label cLabel class="small">Relación con el titular</label><input cFormControl [(ngModel)]="form.scr_relsti" /></div>
+        </ng-container>
+        <div class="col-md-6"><label cLabel class="small">Tipo de relación laboral *</label>
+          <select cSelect [(ngModel)]="form.scr_tprid">
+            <option [ngValue]="null">Seleccioná</option>
+            <option *ngFor="let t of c.tipos_profesion" [ngValue]="t.tpr_id">{{ t.tpr_descri }}</option>
+          </select></div>
+        <div class="col-md-6"><label cLabel class="small">Profesión *</label>
+          <select cSelect [(ngModel)]="form.scr_proid">
+            <option [ngValue]="null">Seleccioná</option>
+            <option *ngFor="let p of c.profesiones" [ngValue]="p.pro_id">{{ p.pro_descri }}</option>
+          </select></div>
+      </div>
+
+      <!-- Domicilio -->
+      <h6 class="text-muted text-uppercase small">Domicilio</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4"><label cLabel class="small">Ciudad *</label>
+          <select cSelect [(ngModel)]="form.scr_ciuid">
+            <option [ngValue]="null">Seleccioná</option>
+            <option *ngFor="let ci of c.ciudades" [ngValue]="ci.ciu_id">{{ ci.ciu_descri }}</option>
+          </select></div>
+        <div class="col-md-4"><label cLabel class="small">Barrio *</label><input cFormControl [(ngModel)]="form.scr_barrio" /></div>
+        <div class="col-md-4"><label cLabel class="small">Calle *</label><input cFormControl [(ngModel)]="form.scr_calle" /></div>
+        <div class="col-md-4"><label cLabel class="small">Nro. de casa</label><input cFormControl [(ngModel)]="form.scr_nrocasa" /></div>
+        <div class="col-md-8"><label cLabel class="small">Referencia</label><input cFormControl [(ngModel)]="form.scr_referen" /></div>
+      </div>
+
+      <!-- Laborales -->
+      <h6 class="text-muted text-uppercase small">Datos laborales</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4"><label cLabel class="small">Empresa *</label><input cFormControl [(ngModel)]="form.scr_empres" /></div>
+        <div class="col-md-4"><label cLabel class="small">Dirección laboral *</label><input cFormControl [(ngModel)]="form.scr_dirlab" /></div>
+        <div class="col-md-4"><label cLabel class="small">Teléfono laboral *</label><input cFormControl [(ngModel)]="form.scr_tellab" /></div>
+        <div class="col-md-4"><label cLabel class="small">Cargo *</label><input cFormControl [(ngModel)]="form.scr_cargo" /></div>
+        <div class="col-md-4"><label cLabel class="small">Ingreso mensual (Gs.) *</label><input cFormControl type="number" min="1" [(ngModel)]="form.scr_ingres" /></div>
+        <div class="col-md-4"><label cLabel class="small">Fecha de ingreso *</label><input cFormControl type="date" [(ngModel)]="form.scr_fecing" /></div>
+      </div>
+
+      <!-- Referencias -->
+      <div class="d-flex justify-content-between align-items-center">
+        <h6 class="text-muted text-uppercase small mb-0">Referencias personales (mínimo {{ c.minimo_referencias }})</h6>
+        <button cButton size="sm" color="link" (click)="agregarReferencia()" [disabled]="form.referencias.length >= 5">+ Agregar</button>
+      </div>
+      <div class="row g-2 mb-2" *ngFor="let r of form.referencias; let i = index">
+        <div class="col-md-4"><input cFormControl placeholder="Nombre y apellido" [(ngModel)]="r.scf_nombre" /></div>
+        <div class="col-md-3"><input cFormControl placeholder="Celular" [(ngModel)]="r.scf_celula" />
+          <div class="text-danger small" *ngIf="error('referencias.' + i + '.scf_celula')">{{ error('referencias.' + i + '.scf_celula') }}</div></div>
+        <div class="col-md-4">
+          <select cSelect [(ngModel)]="r.scf_relaci">
+            <option value="">Relación</option>
+            <option *ngFor="let rel of c.relaciones" [value]="rel">{{ etiqueta(rel) }}</option>
+          </select></div>
+        <div class="col-md-1 text-end">
+          <button cButton size="sm" color="danger" variant="ghost" (click)="quitarReferencia(i)"
+                  [disabled]="form.referencias.length <= c.minimo_referencias">✕</button>
+        </div>
+      </div>
+
+      <div class="small text-muted mt-3">
+        El cliente declara que los datos son veraces. La solicitud queda pendiente de evaluación en Gestión de créditos;
+        si se aprueba, el cliente firma la oferta en el local y se emite la factura a crédito.
+      </div>
+    </ng-container>
+  </c-modal-body>
+  <c-modal-footer>
+    <button cButton color="secondary" variant="outline" (click)="formVisible = false" [disabled]="procesando">Cancelar</button>
+    <button cButton color="primary" (click)="enviarSolicitud()" [disabled]="procesando || !catalogos || !form.cuotas">
+      <c-spinner size="sm" *ngIf="procesando" class="me-1"></c-spinner> Generar solicitud
+    </button>
+  </c-modal-footer>
+</c-modal>

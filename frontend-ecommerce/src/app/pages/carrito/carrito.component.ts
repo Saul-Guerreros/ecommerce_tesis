@@ -11,6 +11,8 @@ import { AuthService } from '../auth/service/auth.service';
 import { URL_BACKEND } from '../../config/config';
 import { AuthModalComponent } from '../../shared/components/auth-modal/auth-modal.component';
 
+import { CreditoService } from '../../core/services/credito.service';
+
 @Component({
   selector: 'app-carrito',
   standalone: true,
@@ -19,6 +21,7 @@ import { AuthModalComponent } from '../../shared/components/auth-modal/auth-moda
   styleUrl: './carrito.component.css',
 })
 export class CarritoComponent implements OnInit {
+  private readonly creditoService = inject(CreditoService);
 
   /**
    * Signal global de sesion (AuthService.sesion). Se usa en el HTML para
@@ -430,7 +433,9 @@ export class CarritoComponent implements OnInit {
       this.avisoAccesoCredito = true;
       return;
     }
-    this.router.navigate(['/solicitar-credito']);
+    // Desde el carrito se financian sus productos, no un servicio técnico.
+      this.creditoService.limpiarOrigenServicio();
+      this.router.navigate(['/solicitar-credito']);
   }
 
   // ---------- Helpers de vista ----------

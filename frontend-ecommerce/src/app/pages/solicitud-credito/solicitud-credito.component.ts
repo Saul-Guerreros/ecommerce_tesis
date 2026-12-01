@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { CreditoService } from '../../core/services/credito.service';
 
 type PasoWizard = 'personal' | 'laboral' | 'referencias' | 'confirmacion';
 
@@ -26,7 +27,7 @@ type PasoWizard = 'personal' | 'laboral' | 'referencias' | 'confirmacion';
 export class SolicitudCreditoComponent {
   pasoActual: PasoWizard = 'personal';
 
-  constructor(private router: Router) {
+  constructor(private router: Router, public creditoService: CreditoService) {
     this.router.events
       .pipe(
         filter((e): e is NavigationEnd => e instanceof NavigationEnd),

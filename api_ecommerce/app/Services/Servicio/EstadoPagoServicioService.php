@@ -108,6 +108,8 @@ class EstadoPagoServicioService
             'comprometido'    => $comprometido,
             'saldo'           => $consolidado ? max(0, $total - $comprometido) : 0,
             'admite_pagos'    => $this->admitePagos($s),
+            // Crédito en curso o factura a crédito: el saldo no lleva medios de pago.
+            'financiado'      => !$s->sse_garant && $this->financiado($s),
         ];
     }
 
@@ -115,6 +117,12 @@ class EstadoPagoServicioService
     public function admitePagos(SolicitudServicio $s): bool
     {
         if ($s->sse_garant) {
+            return false;
+        }
+
+        // Crédito en curso o ya facturado a crédito: el saldo no se cobra
+        // con pagos del servicio (las cuotas van por Cuentas a cobrar).
+        if ($this->financiado($s)) {
             return false;
         }
 
@@ -127,6 +135,16 @@ class EstadoPagoServicioService
 
     public function exigirQueAdmitaPagos(SolicitudServicio $s): void
     {
+        if (!$s->sse_garant && $this->financiado($s)) {
+            $credito = $s->creditoEnCurso();
+
+            throw ValidationException::withMessages([
+                'pago' => $credito
+                    ? "El servicio tiene la solicitud de crédito {$credito->scr_numero} en curso: no se registran pagos al contado."
+                    : 'El servicio se facturó a crédito: las cuotas se cobran desde Cuentas a cobrar.',
+            ]);
+        }
+
         if (!$this->admitePagos($s)) {
             throw ValidationException::withMessages([
                 'pago' => $s->sse_garant
@@ -193,8 +211,20 @@ class EstadoPagoServicioService
 
     // ---------- Cálculo ----------
 
+    /** Tiene una solicitud de crédito en curso o su factura final es a crédito. */
+    public function financiado(SolicitudServicio $s): bool
+    {
+        return $s->creditoEnCurso() !== null
+            || (bool) $s->factura()->first()?->esACredito();
+    }
+
     private function calcularCodigo(SolicitudServicio $s): ?string
     {
+        // Factura final a crédito: el saldo quedó en cuotas (cta_cobrar).
+        if ($s->factura()->first()?->esACredito()) {
+            return EstadoPago::A_CREDITO;
+        }
+
         $r     = $this->resumen($s);
         $pagos = $s->pagos()->with(['estadoPago', 'metodoPago'])->get();
 

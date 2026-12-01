@@ -6,6 +6,10 @@ use App\Exceptions\EmisionFacturaException;
 use App\Jobs\DeclararFacturaElectronica;
 use App\Models\Compras\Stock;
 use App\Models\Configuracion\Sucursal;
+use App\Models\Credito\EstadoSolicitud;
+use App\Models\Credito\SolicitudCredito;
+use App\Models\Credito\SolicitudCreditoHistorial;
+use App\Services\Credito\CronogramaFacturaService;
 use App\Models\Pedido\EstadoPago;
 use App\Models\Servicio\EstadoPresupuesto;
 use App\Models\Servicio\EstadoServicio;
@@ -50,6 +54,7 @@ class FacturaServicioService
         private NumeracionVentaService $numeracion,
         private FacturacionServicioService $datosFiscales,
         private EstadoPagoServicioService $estadoPago,
+        private CronogramaFacturaService $cronograma,
     ) {}
 
     // ---------- Factura de anticipo ----------
@@ -137,6 +142,11 @@ class FacturaServicioService
                 ]);
             }
 
+            // Crédito: la solicitud tiene que estar ACEPTADA. Si hay una en
+            // evaluación o con la oferta sin responder, todavía no se sabe
+            // si el servicio se cobra al contado o en cuotas.
+            $credito = $this->creditoParaFacturar($s);
+
             $anticipo = $this->anticipoParaAplicar($s);
 
             $s->load([
@@ -157,6 +167,10 @@ class FacturaServicioService
             }
 
             $totales = $this->calcularTotales($lineas);
+
+            if ($credito) {
+                return $this->emitirACredito($s, $usuario, $sucursal, $credito, $lineas, $totales, $anticipo, $aplicado);
+            }
 
             $pagos = $this->pagosDeclarados($s, anticipo: false);
             $this->exigirComprobantesValidados($pagos);
@@ -180,6 +194,132 @@ class FacturaServicioService
         });
     }
 
+    // ---------- Factura a crédito ----------
+
+    /**
+     * Solicitud de crédito ACEPTADA del servicio (con bloqueo), o NULL si el
+     * servicio se cobra al contado. Corta si hay una solicitud en curso que
+     * todavía no fue aceptada.
+     */
+    private function creditoParaFacturar(SolicitudServicio $s): ?SolicitudCredito
+    {
+        $credito = SolicitudCredito::where('scr_sseid', $s->sse_id)
+            ->whereHas('estado', fn ($q) => $q->whereIn('esc_codigo', [
+                EstadoSolicitud::PENDIENTE, EstadoSolicitud::EN_REVISION,
+                EstadoSolicitud::APROBADA, EstadoSolicitud::ACEPTADA,
+            ]))
+            ->with('estado')
+            ->lockForUpdate()
+            ->first();
+
+        if (!$credito) {
+            return null;
+        }
+
+        if ($credito->estado?->esc_codigo !== EstadoSolicitud::ACEPTADA) {
+            throw ValidationException::withMessages([
+                'factura' => "El servicio tiene la solicitud de crédito {$credito->scr_numero} en curso ("
+                    . mb_strtolower((string) $credito->estado?->esc_descri) . '). '
+                    . 'Se factura cuando el cliente acepte la oferta; para cobrar al contado, rechazala primero.',
+            ]);
+        }
+
+        if (!$credito->plazoVigente()) {
+            throw ValidationException::withMessages([
+                'factura' => "El plazo de la solicitud de crédito {$credito->scr_numero} venció el "
+                    . $credito->scr_vighas?->format('d/m/Y') . ': ya no se puede facturar a crédito.',
+            ]);
+        }
+
+        return $credito;
+    }
+
+    /**
+     * Factura final a crédito: las líneas del servicio (con el anticipo
+     * aplicado, igual que al contado) más una línea de recargo por
+     * financiación. El total coincide con lo que el cliente aceptó y el
+     * cronograma se copia a cta_cobrar en la misma transacción.
+     */
+    private function emitirACredito(
+        SolicitudServicio $s,
+        Usuario $usuario,
+        Sucursal $sucursal,
+        SolicitudCredito $credito,
+        array $lineas,
+        array $totales,
+        ?VentaCab $anticipo,
+        float $aplicado,
+    ): VentaCab {
+        // Un servicio financiado no lleva medios de pago del saldo.
+        if ($this->pagosDeclarados($s, anticipo: false)->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'factura' => 'El servicio se factura a crédito: rechazá los pagos del saldo registrados antes de emitir la factura.',
+            ]);
+        }
+
+        // El neto facturado tiene que ser el monto que se financió. Si el
+        // total del servicio cambió después de la solicitud, la oferta ya no
+        // corresponde: hay que rechazarla y pedir el crédito de nuevo.
+        $financiado = round((float) $credito->scr_toncon, 2);
+
+        if (abs($totales['total'] - $financiado) > self::TOLERANCIA) {
+            throw ValidationException::withMessages([
+                'factura' => sprintf(
+                    'El crédito %s financia Gs. %s y el saldo a facturar es Gs. %s. '
+                    . 'El total del servicio cambió: rechazá la oferta y solicitá el crédito de nuevo.',
+                    $credito->scr_numero,
+                    number_format($financiado, 0, ',', '.'),
+                    number_format($totales['total'], 0, ',', '.'),
+                ),
+            ]);
+        }
+
+        $recargo = round((float) $credito->scr_total - $totales['total'], 2);
+
+        if ($recargo > 0) {
+            $item = (int) max(array_column($lineas, 'vnd_nroitem')) + 1;
+
+            $lineas[] = $this->lineaServicio(
+                $item,
+                'RECARGO',
+                "Recargo por financiación ({$credito->scr_plazo} cuotas) - Crédito {$credito->scr_numero}",
+                $recargo,
+            );
+
+            $totales = $this->calcularTotales($lineas);
+        }
+
+        $venta = $this->emitir(
+            $s, $usuario, $sucursal, VentaCab::TIPO_VENTA, $lineas, $totales, $anticipo, $aplicado, $credito
+        );
+
+        // El cronograma a cobrar nace con la factura (misma regla que pedidos).
+        $this->cronograma->generarCuotas($venta, $credito);
+
+        $anterior   = (int) $credito->scr_escid;
+        $convertida = EstadoSolicitud::porCodigo(EstadoSolicitud::CONVERTIDA);
+
+        $credito->update(['scr_escid' => $convertida->esc_id]);
+
+        SolicitudCreditoHistorial::create([
+            'sch_scrid'  => $credito->scr_id,
+            'sch_escant' => $anterior,
+            'sch_escnue' => $convertida->esc_id,
+            'sch_usuid'  => $usuario->usu_id,
+            'sch_observ' => "Factura a crédito {$venta->ven_nrodoc} emitida para el servicio técnico {$s->sse_numero}.",
+        ]);
+
+        $this->estadoPago->recalcular($s, $usuario->usu_id, sprintf(
+            'Factura a crédito %s emitida — Gs. %s en %d cuotas (crédito %s)',
+            $venta->ven_nrodoc,
+            number_format((float) $venta->ven_total, 0, ',', '.'),
+            (int) $credito->scr_plazo,
+            $credito->scr_numero,
+        ));
+
+        return $venta;
+    }
+
     // ---------- Emisión común ----------
 
     /** Toma el número, guarda cabecera + detalle y programa la declaración. */
@@ -192,6 +332,7 @@ class FacturaServicioService
         array $totales,
         ?VentaCab $anticipo = null,
         float $aplicado = 0.0,
+        ?SolicitudCredito $credito = null,
     ): VentaCab {
         $adquirente = $this->datosFiscales->adquirente($s);
 
@@ -227,8 +368,8 @@ class FacturaServicioService
 
             ...$adquirente,
 
-            'ven_condicion'   => VentaCab::CONDICION_CONTADO,
-            'ven_cant_cuotas' => null,
+            'ven_condicion'   => $credito ? VentaCab::CONDICION_CREDITO : VentaCab::CONDICION_CONTADO,
+            'ven_cant_cuotas' => $credito ? $credito->cuotas()->count() : null,
 
             'ven_exenta'   => $totales['exenta'],
             'ven_grav5'    => $totales['grav5'],
