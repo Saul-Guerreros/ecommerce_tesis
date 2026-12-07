@@ -71,6 +71,14 @@ class SolicitudServicio extends Model
         return $this->hasOne(ClasificacionSolicitud::class, 'cls_sseid', 'sse_id');
     }
 
+    /** Diagnóstico preliminar (IA) que el cliente obtuvo al cargar la solicitud. */
+    public function diagnosticoPreliminar(): HasOne
+    {
+        return $this->hasOne(DiagnosticoPreliminar::class, 'dpr_sseid', 'sse_id')
+            ->where('dpr_estado', DiagnosticoPreliminar::GENERADO)
+            ->latest('dpr_id');
+    }
+
     public function pedido(): BelongsTo
     {
         return $this->belongsTo(Pedido::class, 'sse_pedid', 'ped_id');

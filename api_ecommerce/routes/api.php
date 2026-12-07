@@ -4,7 +4,7 @@ use App\Http\Controllers\Admin\AtributoController;
 use App\Http\Controllers\Admin\product\categorieController;
 use App\Http\Controllers\Admin\SliderController;
 use App\Http\Controllers\Api\CategoriaController;
-use App\Http\Controllers\Admin\Product\EspecificacionProductoController;
+use App\Http\Controllers\Admin\product\EspecificacionProductoController;
 use App\Http\Controllers\Admin\Cupone\CuponeController;
 use App\Http\Controllers\Admin\Discount\DiscountController;
 use App\Http\Controllers\Api\PublicacionWebController;
@@ -309,6 +309,8 @@ Route::group([
         Route::get('/', [PedidoClienteController::class, 'index']);
         Route::get('{numero}', [PedidoClienteController::class, 'show']);
         Route::get('{numero}/pagos/{pago}/comprobante', [PedidoClienteController::class, 'comprobante']);
+        // KuDE (PDF) de la factura electrónica del pedido (CP-033a).
+        Route::get('{numero}/factura/kude', [PedidoClienteController::class, 'kude']);
 
         Route::get('{numero}/pago', [PagoPedidoController::class, 'config']);       // 193
         Route::post('{numero}/pago', [PagoPedidoController::class, 'registrar']);    // 194

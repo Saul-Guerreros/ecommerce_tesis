@@ -14,6 +14,8 @@ namespace App\Services\Catalogo;
  *  - 'sin_resultados': nada.
  *  - 'ia'            : resultados obtenidos con la interpretación del LLM
  *                      (ver BuscadorTiendaService).
+ *  - 'categoria'     : la consulta nombra una subcategoría; se muestran los
+ *                      productos de esa subcategoría (BuscadorTiendaService).
  * 'parcial', 'aproximado' y 'sin_resultados' son las señales que activan
  * la capa LLM de rescate.
  */
@@ -24,6 +26,8 @@ final class ResultadoBusqueda
     public const APROXIMADO = 'aproximado';
     public const SIN_RESULTADOS = 'sin_resultados';
     public const IA = 'ia';
+    /** La consulta es el nombre de una subcategoría ("notebook", "monitores"). */
+    public const CATEGORIA = 'categoria';
 
     /**
      * @param int[]              $ids     pub_id ordenados por relevancia

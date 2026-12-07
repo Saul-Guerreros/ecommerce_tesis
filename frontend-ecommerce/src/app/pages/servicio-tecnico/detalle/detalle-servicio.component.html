@@ -417,6 +417,48 @@
           }
         </div>
 
+        @if (s.diagnostico_preliminar; as dp) {
+          <div class="uk-card uk-card-default uk-card-body uk-margin">
+            <h4 class="uk-card-title">Diagnóstico preliminar (IA)</h4>
+            <p class="uk-text-meta uk-margin-small">
+              Generado el {{ dp.creado }}. Es orientativo: el técnico confirma el diagnóstico al revisar el equipo.
+            </p>
+            @if (dp.resumen) { <p>{{ dp.resumen }}</p> }
+            <dl class="uk-description-list">
+              @if (dp.fallas.length) {
+                <dt>Posibles causas</dt>
+                <dd>
+                  <ul class="uk-list uk-list-bullet uk-margin-remove">
+                    @for (f of dp.fallas; track f.fll_id) {
+                      <li>{{ f.descripcion }} <span class="uk-text-meta">(probabilidad {{ f.probabilidad | lowercase }})</span></li>
+                    }
+                  </ul>
+                </dd>
+              }
+              @if (dp.trabajos.length) {
+                <dt>Servicios recomendados</dt>
+                <dd>
+                  <ul class="uk-list uk-list-bullet uk-margin-remove">
+                    @for (t of dp.trabajos; track t.trb_id) {
+                      <li>{{ t.descripcion }}@if (t.precio !== null) { — {{ t.precio | currency:'PYG':'symbol-narrow':'1.0-0' }} }</li>
+                    }
+                  </ul>
+                </dd>
+              }
+              @if (dp.estimacion; as e) {
+                <dt>Estimación</dt>
+                <dd>
+                  {{ e.costo_min | currency:'PYG':'symbol-narrow':'1.0-0' }} a {{ e.costo_max | currency:'PYG':'symbol-narrow':'1.0-0' }}
+                  @if (e.dias) { · aprox. {{ e.dias }} día(s) }
+                </dd>
+              }
+              @if (dp.garantia) {
+                <dt>Garantía</dt><dd>Si el equipo está en garantía, el costo puede quedar cubierto.</dd>
+              }
+            </dl>
+          </div>
+        }
+
         @if (s.ingreso; as ing) {
           <div class="uk-card uk-card-default uk-card-body uk-margin">
             <h4 class="uk-card-title">Ingreso del equipo</h4>

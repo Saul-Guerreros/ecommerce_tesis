@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Cliente;
 
+use App\Rules\RucParaguayo;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -29,12 +30,10 @@ class DatoFiscalClienteRequest extends FormRequest
     {
         return [
             'dfi_alias'    => ['required', 'string', 'max:50'],
-            // RUC paraguayo: hasta 15 digitos, guion, y el digito
-            // verificador (un solo digito, ej: 5690649-7). Mismo patron
-            // que cliente.cli_ruc (vease PerfilClienteRequest) para que
-            // RucParaguayo::correspondeACedula() pueda parsear el campo
-            // con el mismo regex en ambos lugares.
-            'dfi_numero'   => ['required', 'string', 'max:20', 'regex:/^[0-9]{1,15}-[0-9]$/'],
+            // RUC paraguayo: hasta 15 digitos, guion y digito verificador
+            // (ej: 5690649-7). RucParaguayo valida formato Y que el
+            // digito verificador cierre (CP-003d).
+            'dfi_numero'   => ['required', 'string', 'max:20', new RucParaguayo()],
             'dfi_razon'    => ['required', 'string', 'max:150'],
             'dfi_telefono' => ['required', 'string', 'max:20', 'regex:/^\+?[0-9\s\-]{6,20}$/'],
             'dfi_correo'   => ['required', 'email', 'max:100'],

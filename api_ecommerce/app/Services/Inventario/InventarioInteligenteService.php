@@ -167,7 +167,21 @@ class InventarioInteligenteService
 
         $serie = $this->series->deProducto($productoId, (int) $depositoId);
 
+        // CP-040a: sin historial suficiente se informa en lugar de devolver vacíos.
+        $suficiente = $serie->tieneHistorialSuficiente();
+        $mensaje = match (true) {
+            $serie->estaVacia() || $serie->semanasConVenta() === 0
+                => 'Datos insuficientes: el producto todavía no registra ventas, por lo que no se puede generar una proyección de demanda.',
+            ! $suficiente
+                => sprintf('Datos insuficientes: se necesitan al menos %d semanas de historial con %d semanas con ventas '
+                    . '(tiene %d semana/s y %d con ventas). Cualquier proyección es solo referencial.',
+                    SerieDemanda::MIN_SEMANAS, SerieDemanda::MIN_VENTAS, $serie->longitud(), $serie->semanasConVenta()),
+            default => null,
+        };
+
         return [
+            'datos_suficientes' => $suficiente,
+            'mensaje'           => $mensaje,
             'producto' => [
                 'id'        => $producto->prd_id,
                 'codigo'    => $producto->prd_codinv,

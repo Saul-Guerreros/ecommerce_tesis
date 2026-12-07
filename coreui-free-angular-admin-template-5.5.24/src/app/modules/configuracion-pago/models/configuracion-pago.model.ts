@@ -17,4 +17,6 @@ export interface ConfiguracionPago {
   ctn_pago_cheque_retiro: boolean;
   ctn_pago_cheque_envio: boolean;
   ctn_cheque_stock: ChequeStockPolitica;
+  /** Método habilitado en el checkout, por código (TRANSFERENCIA, CHEQUE, ...). */
+  metodos_pago: Record<string, boolean>;
 }

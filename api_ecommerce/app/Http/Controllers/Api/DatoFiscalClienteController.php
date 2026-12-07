@@ -7,7 +7,7 @@ use App\Http\Requests\Cliente\DatoFiscalClienteRequest;
 use App\Http\Resources\Cliente\DatoFiscalClienteResource;
 use App\Models\Persona;
 use App\Models\TipoDocumento;
-use App\Support\RucParaguayo;
+use App\Services\Ruc\DigitoVerificador;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +76,7 @@ class DatoFiscalClienteController extends Controller
         if ($cliRuc && $this->normalizarRuc($numero) === $this->normalizarRuc($cliRuc)) {
             $esPropio = true;
             $fuente = 'perfil';
-        }elseif ($persona->per_cedula && $persona->tipoDocumento?->tpd_codigo === 'CI' && RucParaguayo::correspondeACedula($numero, $persona->per_cedula)) {
+        }elseif ($persona->per_cedula && $persona->tipoDocumento?->tpd_codigo === 'CI' && DigitoVerificador::correspondeACedula($numero, $persona->per_cedula)) {
             $esPropio = true;
             $fuente = 'calculado';
             // Si ya tiene cli_ruc guardado (aunque distinto a este

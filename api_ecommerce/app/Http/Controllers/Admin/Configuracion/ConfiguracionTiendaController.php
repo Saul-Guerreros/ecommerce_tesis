@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Configuracion\ConfiguracionTiendaRequest;
 use App\Http\Resources\Configuracion\ConfiguracionTiendaResource;
 use App\Models\Configuracion\ConfiguracionTienda;
+use App\Models\Pedido\MetodoPago;
+use App\Services\Chat\InstruccionesChat;
+use Illuminate\Support\Facades\{Cache, DB};
 use Illuminate\Http\JsonResponse;
 
 class ConfiguracionTiendaController extends Controller
@@ -28,7 +31,22 @@ class ConfiguracionTiendaController extends Controller
     public function update(ConfiguracionTiendaRequest $request)
 {
     $config = ConfiguracionTienda::actual();
-    $config->update($request->validated());   // solo pisa lo que vino en el body
+    $datos  = $request->validated();
+    $metodos = $datos['metodos_pago'] ?? [];
+    unset($datos['metodos_pago']);
+
+    DB::transaction(function () use ($config, $datos, $metodos) {
+        $config->update($datos);   // solo pisa lo que vino en el body
+
+        // CP-020a: un método deshabilitado deja de ofrecerse en el checkout
+        // (CheckoutPagoService lista solo MetodoPago::activos()).
+        foreach ($metodos as $codigo => $habilitado) {
+            MetodoPago::where('mpa_codigo', $codigo)->update(['mpa_estado' => (bool) $habilitado]);
+        }
+    });
+
+    // El chatbot informa los medios de pago habilitados (CP-041a).
+    Cache::forget(InstruccionesChat::CACHE_FAQ);
 
     return response()->json([
         'message' => 'Configuración de la tienda actualizada.',

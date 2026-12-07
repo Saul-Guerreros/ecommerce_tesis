@@ -7,7 +7,9 @@ export interface MovimientoStock {
   mst_salcan: number;
   mst_salcos: number;
   mst_obs?: string | null;
-  origen: string;          // 'Compra' | 'Ajuste' | '—'
+  origen: string;          // Compra, NC compra, Ajuste, Venta, NC venta, Servicio técnico, Reversa…
+  documento?: string | null; // Nº del documento de origen (CP-024a)
+  usuario?: string | null;   // usuario que registró el movimiento
   prd_codinv?: string;
   prd_descri?: string;
   dpo_nombre?: string;

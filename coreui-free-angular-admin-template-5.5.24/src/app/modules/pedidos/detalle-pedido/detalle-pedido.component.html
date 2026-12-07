@@ -196,6 +196,24 @@
           </div>
         </c-card-body>
       </c-card>
+
+      <!-- ====== HISTORIAL (CP-016b): cada cambio con fecha y usuario responsable ====== -->
+      <c-card class="mb-3">
+        <c-card-header><strong>HISTORIAL</strong></c-card-header>
+        <c-card-body class="p-0">
+          <p class="small text-muted p-3 mb-0" *ngIf="!pedido.historial?.length">Sin movimientos registrados.</p>
+          <ul class="list-group list-group-flush small" *ngIf="pedido.historial?.length">
+            <li class="list-group-item" *ngFor="let h of pedido.historial">
+              <div class="d-flex justify-content-between">
+                <strong>{{ h.estado || h.tipo }}</strong>
+                <span class="text-muted">{{ h.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+              <div class="text-muted" *ngIf="h.comentario">{{ h.comentario }}</div>
+              <div class="text-muted"><span class="text-uppercase">{{ h.tipo }}</span> · {{ h.usuario }}</div>
+            </li>
+          </ul>
+        </c-card-body>
+      </c-card>
     </div>
 
     <!-- ============ COLUMNA DERECHA ============ -->

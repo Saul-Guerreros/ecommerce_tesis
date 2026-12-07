@@ -2,8 +2,8 @@
 
 namespace App\Services\Chat\Herramientas;
 
-use App\Models\Chat\{ChatConversacion, FaqTienda};
-use App\Services\Chat\{ContextoChat, ResultadoHerramienta};
+use App\Models\Chat\ChatConversacion;
+use App\Services\Chat\{ContextoChat, InformacionTienda, ResultadoHerramienta};
 
 class SolicitarAtencionHumana implements HerramientaChat
 {
@@ -41,10 +41,8 @@ class SolicitarAtencionHumana implements HerramientaChat
             ]);
         }
 
-        $contacto = FaqTienda::activas()
-            ->whereIn('fqt_tema', ['contacto', 'horarios', 'retiro'])
-            ->pluck('fqt_respuesta')
-            ->all();
+        // Datos reales de Configuración › Datos de contacto (CP-042a), sin plantillas.
+        $contacto = app(InformacionTienda::class)->contactoParaDerivar();
 
         return new ResultadoHerramienta(
             paraModelo: [

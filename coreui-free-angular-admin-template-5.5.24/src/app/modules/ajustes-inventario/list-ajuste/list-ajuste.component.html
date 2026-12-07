@@ -36,7 +36,7 @@
       <thead>
         <tr>
           <th>N°</th><th>Tipo</th><th>Depósito</th><th>Fecha</th>
-          <th>Referencia</th><th class="text-center">Estado</th><th class="text-end">Acciones</th>
+          <th>Referencia</th><th>Registró / Confirmó</th><th class="text-center">Estado</th><th class="text-end">Acciones</th>
         </tr>
       </thead>
       <tbody>
@@ -46,6 +46,10 @@
           <td>{{ a.dpo_nombre }}</td>
           <td>{{ a.aji_fecha }}</td>
           <td>{{ a.aji_referencia || '—' }}</td>
+          <td class="small">
+            {{ a.usuario_registro || '—' }}
+            <div class="text-muted" *ngIf="a.usuario_confirmo">Conf.: {{ a.usuario_confirmo }}</div>
+          </td>
           <td class="text-center">
             <c-badge [color]="a.aji_estado === 0 ? 'secondary' : a.aji_estado === 1 ? 'success' : 'danger'">
               {{ a.aji_estado === 0 ? 'Borrador' : a.aji_estado === 1 ? 'Confirmado' : 'Anulado' }}
@@ -67,7 +71,7 @@
             </button>
           </td>
         </tr>
-        <tr *ngIf="ajustes.length === 0"><td colspan="7" class="text-center">No hay ajustes registrados</td></tr>
+        <tr *ngIf="ajustes.length === 0"><td colspan="8" class="text-center">No hay ajustes registrados</td></tr>
       </tbody>
     </table>
   </c-card-body>

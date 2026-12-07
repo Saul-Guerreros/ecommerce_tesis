@@ -41,6 +41,8 @@ export class PasoEntregaComponent implements OnInit {
    * de fábrica; se reemplaza apenas llega la configuración.
    */
   chequeAceptado: ChequeAceptado = { retiro: true, envio: false };
+  /** Condición de retiro que se muestra al elegir la sucursal (CP-020c). */
+  plazoRetiroDias = 0;
 
   /** Tarjeta "Productos en Carrito" del Paso 1. */
   productos: ProductoResumenCardItem[] = [];
@@ -156,6 +158,7 @@ export class PasoEntregaComponent implements OnInit {
         this.titular     = resp.titular;
         this.envio       = resp.envio;
         this.chequeAceptado = resp.cheque_aceptado ?? this.chequeAceptado;
+        this.plazoRetiroDias = resp.plazo_retiro_dias ?? 0;
         this.productos   = resp.items.map((item) => this.aProductoResumen(item));
 
         if (resp.entrega) {
@@ -209,13 +212,15 @@ export class PasoEntregaComponent implements OnInit {
   }
 
   /**
-   * El costo ya se conoce desde que se carga la página (gratis/fijo no
-   * dependen de la dirección elegida). Cuando se implemente el modo
-   * "sucursal" (Parte 2 del checkout), ahí sí va a depender de la ciudad
-   * de destino y va a necesitar esperar a que haya un dir_id elegido.
+   * Gratis/fijo no dependen de la dirección. En modo "sucursal" el costo
+   * sale de la tarifa de la ciudad de la dirección elegida (CP-013a); una
+   * dirección recién creada todavía no está en el mapa y muestra el costo
+   * base hasta guardar el paso, donde el backend lo recalcula.
    */
   get costoEnvio(): number {
-    return this.esRetiro ? 0 : this.envio.costo;
+    if (this.esRetiro) return 0;
+    const dirId = this.valorDe('dir_id') as number | null;
+    return (dirId != null ? this.envio.costos_por_direccion?.[dirId] : undefined) ?? this.envio.costo;
   }
 
     /**

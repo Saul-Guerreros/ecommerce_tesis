@@ -63,6 +63,10 @@ class CobroVentaService
             $columna     => $pagoId,
             'rec_usuid'  => $usuario->usu_id,
             'rec_estado' => Recibo::ESTADO_ACTIVO,
+            // ck_rec_cobrado: un recibo activo debe registrar quién y cuándo lo cobró.
+            // Al contado el cobro se registra en este mismo acto.
+            'rec_usucob' => $usuario->usu_id,
+            'rec_feccob' => now(),
         ]);
 
         $this->actualizarEstadoFactura($factura);

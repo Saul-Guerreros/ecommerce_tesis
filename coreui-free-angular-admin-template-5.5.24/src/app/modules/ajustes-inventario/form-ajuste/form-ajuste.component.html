@@ -22,6 +22,18 @@
            }">
         Estado:
         <strong>{{ ajuste?.aji_estado === 0 ? 'Borrador (no impactó stock)' : ajuste?.aji_estado === 1 ? 'Confirmado' : 'Anulado' }}</strong>
+        <div class="small mt-1">
+          Registrado por <strong>{{ ajuste?.usuario_registro || '—' }}</strong>
+          <ng-container *ngIf="ajuste?.aji_creado"> el {{ ajuste?.aji_creado | date:'dd/MM/yyyy HH:mm' }}</ng-container>
+          <ng-container *ngIf="ajuste?.usuario_confirmo">
+            · Confirmado por <strong>{{ ajuste?.usuario_confirmo }}</strong>
+            <ng-container *ngIf="ajuste?.aji_confir"> el {{ ajuste?.aji_confir | date:'dd/MM/yyyy HH:mm' }}</ng-container>
+          </ng-container>
+          <ng-container *ngIf="ajuste?.usuario_anulo">
+            · Anulado por <strong>{{ ajuste?.usuario_anulo }}</strong>
+            <ng-container *ngIf="ajuste?.aji_anulado"> el {{ ajuste?.aji_anulado | date:'dd/MM/yyyy HH:mm' }}</ng-container>
+          </ng-container>
+        </div>
       </div>
 
       <fieldset class="border rounded p-3 mb-3">

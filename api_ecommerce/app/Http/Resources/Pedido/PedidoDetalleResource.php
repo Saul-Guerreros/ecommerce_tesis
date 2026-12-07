@@ -22,6 +22,7 @@ use App\Models\Pedido\EstadoPedido;
  */
 class PedidoDetalleResource extends JsonResource
 {
+    use DescribeHistorial;
     use DescribeEstadoCheque;
 
     public function toArray(Request $request): array
@@ -116,6 +117,9 @@ class PedidoDetalleResource extends JsonResource
             'transiciones' => $this->additional['transiciones'] ?? [],
 
             'nota_interna' => $this->ped_obsint,
+
+            // Cada cambio con fecha y usuario responsable (CP-016b).
+            'historial' => $this->armarHistorial(paraCliente: false),
 
             // ---------- 2.1 Tarjeta CLIENTE ----------
             'cliente' => $this->armarCliente(),

@@ -5,7 +5,7 @@ namespace App\Services\Compras;
 use App\Models\Producto;
 use App\Models\Compras\{
     NotaCredito, DetNotaCredito, CompraDetalle, MotivoNotaCredito,
-    Stock, MovimientoStock, LibroCompra
+    Stock, MovimientoStock, LibroCompra, CompraCab, CuotaCompra
 };
 use App\Services\Precio\PriceService;
 use Illuminate\Support\Facades\{DB, Auth};
@@ -111,8 +111,55 @@ class NotaCreditoService
                 'lcm_total'  => -$nota->ncr_total,
             ]);
 
+            // CP-025a: la NC reduce lo que se le debe al proveedor.
+            $this->aplicarACuentaPorPagar($compraCab, (float) $nota->ncr_total);
+
             return $nota->fresh(['motivo', 'detalle.compraDetalle.producto']);
         });
+    }
+
+    /**
+     * Descuenta el importe de la NC de las cuotas PENDIENTES de la factura
+     * a credito, empezando por la de vencimiento mas lejano (las cuotas
+     * proximas a vencer quedan intactas). Una cuota que llega a 0 queda
+     * cancelada por la NC. Si la factura es contado o ya esta pagada, el
+     * importe queda como credito a favor fuera de la CxP (no hay saldo
+     * que reducir). Devuelve el importe efectivamente aplicado.
+     */
+    private function aplicarACuentaPorPagar(CompraCab $compra, float $importe): float
+    {
+        if ((int) $compra->com_condic !== CompraCab::CONDICION_CREDITO || $importe <= 0) {
+            return 0.0;
+        }
+
+        $restante = round($importe, 2);
+        $cuotas = CuotaCompra::where('cuo_comid', $compra->com_id)
+            ->where('cuo_estado', CuotaCompra::ESTADO_PENDIENTE)
+            ->orderByDesc('cuo_venci')
+            ->orderByDesc('cuo_nrocuo')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($cuotas as $cuota) {
+            if ($restante <= 0) {
+                break;
+            }
+
+            $aplicar = min($restante, (float) $cuota->cuo_importe);
+            $cuota->cuo_importe = round((float) $cuota->cuo_importe - $aplicar, 2);
+
+            if ($cuota->cuo_importe <= 0) {
+                $cuota->cuo_importe = 0;
+                $cuota->cuo_estado  = CuotaCompra::ESTADO_PAGADA;
+                $cuota->cuo_fecpago = now()->toDateString();
+                $cuota->cuo_pagusu  = Auth::id();
+            }
+
+            $cuota->save();
+            $restante = round($restante - $aplicar, 2);
+        }
+
+        return round($importe - $restante, 2);
     }
 
     /** Precio facturado neto de descuento, por unidad de STOCK, con IVA incluido. */

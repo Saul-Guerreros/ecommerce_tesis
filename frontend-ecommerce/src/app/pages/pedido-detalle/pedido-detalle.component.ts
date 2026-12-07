@@ -203,6 +203,27 @@ export class PedidoDetalleComponent implements OnInit {
     });
   }
 
+  /** Abre el KuDE de la factura en una pestaña nueva (con token, igual que el comprobante). */
+  abriendoFactura = false;
+
+  verFactura(): void {
+    if (!this.pedido?.factura?.pdf_disponible || this.abriendoFactura) return;
+
+    this.abriendoFactura = true;
+    this.servicio.facturaKude(this.numero).subscribe({
+      next: (blob) => {
+        const objeto = URL.createObjectURL(blob);
+        window.open(objeto, '_blank');
+        setTimeout(() => URL.revokeObjectURL(objeto), 60_000);
+        this.abriendoFactura = false;
+      },
+      error: () => {
+        this.abriendoFactura = false;
+        this.toastr.error('No pudimos abrir la factura.', 'Error');
+      },
+    });
+  }
+
   onArchivoSeleccionado(evento: Event, pago: PagoDetalle): void {
     const input = evento.target as HTMLInputElement;
     const archivo = input.files?.[0] ?? null;

@@ -59,6 +59,24 @@ class BusquedaService
     /** Resultados máximos que devuelve el motor (luego se filtra y pagina). */
     public const LIMITE_DEFECTO = 500;
 
+    /**
+     * Sinónimos del cliente -> palabra que usa la tienda en títulos y
+     * subcategorías (CP-009b). Se resuelven acá, sin LLM, para que
+     * "laptop" y "notebook" recorran exactamente el mismo camino y den el
+     * mismo resultado. Claves y valores sin tildes, en minúsculas.
+     */
+    public const SINONIMOS = [
+        'laptop'     => 'notebook',
+        'laptops'    => 'notebook',
+        'portatil'   => 'notebook',
+        'portatiles' => 'notebook',
+        'audifonos'  => 'auriculares',
+        'ordenador'  => 'pc',
+        'ordenadores' => 'pc',
+        'raton'      => 'mouse',
+        'ratones'    => 'mouse',
+    ];
+
     public function buscar(string $consulta, int $limite = self::LIMITE_DEFECTO): ResultadoBusqueda
     {
         $terminos = $this->normalizar($consulta);
@@ -66,7 +84,9 @@ class BusquedaService
             return ResultadoBusqueda::vacio();
         }
 
+        [$terminos, $huboSinonimo] = $this->aplicarSinonimos($terminos);
         [$corregidos, $huboCorreccion] = $this->corregir($terminos);
+        $huboCorreccion = $huboCorreccion || $huboSinonimo;
         $texto = implode(' ', $corregidos);
         $corregida = $huboCorreccion ? $texto : null;
 
@@ -149,6 +169,25 @@ class BusquedaService
     // =====================================================================
 
     /** "Notebook  LENOVO, portátil!" -> ['notebook', 'lenovo', 'portatil'] */
+    /**
+     * Términos de la consulta tal como los usa el motor: normalizados y con
+     * los sinónimos ya resueltos (sin corrección ortográfica).
+     *
+     * @return string[]
+     */
+    public function terminos(string $consulta): array
+    {
+        return $this->aplicarSinonimos($this->normalizar($consulta))[0];
+    }
+
+    /** @return array{0: string[], 1: bool} términos y si alguno se reemplazó */
+    private function aplicarSinonimos(array $terminos): array
+    {
+        $reemplazados = array_map(fn (string $t) => self::SINONIMOS[$t] ?? $t, $terminos);
+
+        return [array_values(array_unique($reemplazados)), $reemplazados !== $terminos];
+    }
+
     private function normalizar(string $consulta): array
     {
         $texto = Str::of($consulta)->ascii()->lower()->value();

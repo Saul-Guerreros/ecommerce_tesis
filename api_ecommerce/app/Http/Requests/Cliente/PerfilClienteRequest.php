@@ -5,6 +5,7 @@ namespace App\Http\Requests\Cliente;
 use App\Models\TipoDocumento;
 use App\Rules\FechaNacimiento;
 use App\Services\Cliente\ClienteRapidoService;
+use App\Rules\RucParaguayo;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -74,7 +75,7 @@ class PerfilClienteRequest extends FormRequest
             'celular' => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-]{6,20}$/'],
 
             'cli_ruc' => [
-                'nullable', 'string', 'max:45', 'regex:/^\d{1,15}-\d$/',
+                'nullable', 'string', 'max:45', new RucParaguayo(),
                 Rule::unique('cliente', 'cli_ruc')->ignore($clienteId, 'cli_id'),
             ],
 

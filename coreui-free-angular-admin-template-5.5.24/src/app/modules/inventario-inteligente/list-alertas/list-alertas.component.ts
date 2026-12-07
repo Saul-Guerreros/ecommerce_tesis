@@ -50,6 +50,11 @@ export class ListAlertasComponent implements OnInit, OnChanges {
   detalleVisible = false;
   seleccionada: AlertaStock | null = null;
 
+  // CP-040a: consulta de pronóstico de un producto sin alerta (p. ej. recién creado).
+  productos: { prd_id: number; prd_codinv: string | null; prd_descri: string }[] = [];
+  productoTexto = '';
+  productoConsulta: number | null = null;
+
   ngOnInit(): void {
     this.cargar();
     this.searchSubject.pipe(debounceTime(400), distinctUntilChanged()).subscribe(() => this.cargar());
@@ -126,6 +131,30 @@ export class ListAlertasComponent implements OnInit, OnChanges {
 
   verPronostico(a: AlertaStock): void {
     this.seleccionada = a;
+    this.detalleVisible = true;
+  }
+
+  cargarProductos(): void {
+    if (this.productos.length) return;
+    this.service.getProductos().subscribe({
+      next: (lista) => (this.productos = lista),
+      error: () => this.toastr.error('No se pudo cargar la lista de productos', 'Error'),
+    });
+  }
+
+  etiquetaProducto(p: { prd_codinv: string | null; prd_descri: string }): string {
+    return p.prd_codinv ? `${p.prd_codinv} — ${p.prd_descri}` : p.prd_descri;
+  }
+
+  get productoElegido() {
+    return this.productos.find((p) => this.etiquetaProducto(p) === this.productoTexto) ?? null;
+  }
+
+  verPronosticoProducto(): void {
+    const p = this.productoElegido;
+    if (!p) return;
+    this.seleccionada = null;
+    this.productoConsulta = p.prd_id;
     this.detalleVisible = true;
   }
 

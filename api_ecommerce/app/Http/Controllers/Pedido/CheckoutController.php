@@ -58,6 +58,7 @@ class CheckoutController extends Controller
             'titular'     => $datos['titular'],
             'envio'       => $datos['envio'],
             'cheque_aceptado' => $datos['cheque_aceptado'],
+            'plazo_retiro_dias' => $datos['plazo_retiro_dias'],
 
             // Alimenta la tarjeta "Productos en Carrito" del Paso 1.
             'items'       => CarritoResource::collection($this->servicioResumen->itemsOpcionales($usuario)),

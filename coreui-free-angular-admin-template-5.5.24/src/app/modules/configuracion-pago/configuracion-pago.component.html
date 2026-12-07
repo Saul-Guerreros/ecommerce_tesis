@@ -5,11 +5,21 @@
   <h5 class="mb-1">Datos de Pago</h5>
   <p class="text-body-secondary small mb-4">
     Datos y textos que ve el cliente en el Paso 3 del checkout según el método de pago que elija.
+    Un método deshabilitado deja de ofrecerse en el checkout; sus datos se conservan.
   </p>
+  <div class="text-danger small mb-3" *ngIf="sinMetodoHabilitado || errorBackend('metodos_pago')">
+    {{ errorBackend('metodos_pago') || 'Debe quedar al menos un método de pago habilitado.' }}
+  </div>
 
   <!-- ==================== TRANSFERENCIA BANCARIA ==================== -->
   <c-card class="mb-4">
-    <c-card-header><strong>Transferencia Bancaria</strong></c-card-header>
+    <c-card-header class="d-flex justify-content-between align-items-center" formGroupName="metodos_pago">
+      <strong>Transferencia Bancaria</strong>
+      <div class="form-check form-switch mb-0">
+        <input cFormCheckInput type="checkbox" role="switch" id="mpa_TRANSFERENCIA" formControlName="TRANSFERENCIA" />
+        <label cFormCheckLabel for="mpa_TRANSFERENCIA">{{ form.value.metodos_pago?.TRANSFERENCIA ? 'Habilitado' : 'Deshabilitado' }}</label>
+      </div>
+    </c-card-header>
     <c-card-body>
       <p class="text-body-secondary small mb-4">
         Datos informativos que ve el cliente al elegir "Transferencia Bancaria".
@@ -43,7 +53,13 @@
 
   <!-- ==================== TIGO MONEY ==================== -->
   <c-card class="mb-4">
-    <c-card-header><strong>Tigo Money</strong></c-card-header>
+    <c-card-header class="d-flex justify-content-between align-items-center" formGroupName="metodos_pago">
+      <strong>Tigo Money</strong>
+      <div class="form-check form-switch mb-0">
+        <input cFormCheckInput type="checkbox" role="switch" id="mpa_BILLETERA_MOVIL" formControlName="BILLETERA_MOVIL" />
+        <label cFormCheckLabel for="mpa_BILLETERA_MOVIL">{{ form.value.metodos_pago?.BILLETERA_MOVIL ? 'Habilitado' : 'Deshabilitado' }}</label>
+      </div>
+    </c-card-header>
     <c-card-body>
       <p class="text-body-secondary small mb-4">
         Datos informativos que ve el cliente al elegir "Tigo Money".
@@ -77,7 +93,13 @@
 
   <!-- ==================== EFECTIVO ==================== -->
   <c-card class="mb-4">
-    <c-card-header><strong>Efectivo</strong></c-card-header>
+    <c-card-header class="d-flex justify-content-between align-items-center" formGroupName="metodos_pago">
+      <strong>Efectivo</strong>
+      <div class="form-check form-switch mb-0">
+        <input cFormCheckInput type="checkbox" role="switch" id="mpa_CONTRAENTREGA" formControlName="CONTRAENTREGA" />
+        <label cFormCheckLabel for="mpa_CONTRAENTREGA">{{ form.value.metodos_pago?.CONTRAENTREGA ? 'Habilitado' : 'Deshabilitado' }}</label>
+      </div>
+    </c-card-header>
     <c-card-body>
       <p class="text-body-secondary small mb-4">
         Mensaje informativo que ve el cliente al elegir "Efectivo".
@@ -97,7 +119,13 @@
 
   <!-- ==================== CHEQUE ==================== -->
   <c-card class="mb-4">
-    <c-card-header><strong>Cheque</strong></c-card-header>
+    <c-card-header class="d-flex justify-content-between align-items-center" formGroupName="metodos_pago">
+      <strong>Cheque</strong>
+      <div class="form-check form-switch mb-0">
+        <input cFormCheckInput type="checkbox" role="switch" id="mpa_CHEQUE" formControlName="CHEQUE" />
+        <label cFormCheckLabel for="mpa_CHEQUE">{{ form.value.metodos_pago?.CHEQUE ? 'Habilitado' : 'Deshabilitado' }}</label>
+      </div>
+    </c-card-header>
     <c-card-body>
       <p class="text-body-secondary small mb-4">
         Configuración del método "Cheque": qué tipos se ofrecen, en qué modalidades de entrega se

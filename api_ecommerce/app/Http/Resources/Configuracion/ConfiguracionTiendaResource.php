@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Configuracion;
 
+use App\Models\Pedido\MetodoPago;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -32,6 +33,10 @@ class ConfiguracionTiendaResource extends JsonResource
             'ctn_retaviso'              => $this->ctn_retaviso,
             'ctn_pago_cheque_envio'     => $this->ctn_pago_cheque_envio,
             'ctn_cheque_stock'          => $this->ctn_cheque_stock,
+            // { "TRANSFERENCIA": true, "CHEQUE": false, ... } (CP-020a)
+            'metodos_pago'              => MetodoPago::orderBy('mpa_id')
+                ->pluck('mpa_estado', 'mpa_codigo')
+                ->map(fn ($estado) => (bool) $estado),
         ];
     }
 }

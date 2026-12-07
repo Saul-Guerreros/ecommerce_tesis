@@ -26,6 +26,11 @@ export interface AjusteInventario {
   tpa_natura?: string;    // 'P' Positivo / 'N' Negativo
   dpo_nombre?: string;
 
+  // Usuarios responsables (CP-023a)
+  usuario_registro?: string | null;
+  usuario_confirmo?: string | null;
+  usuario_anulo?: string | null;
+
   detalle?: AjusteDetalle[];
 }
 

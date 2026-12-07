@@ -264,6 +264,8 @@ export interface PedidoDetalle {
   retiro_vencido: boolean;
   transiciones: TransicionEstado[];
   nota_interna: string | null;
+  /** Cambios del pedido con fecha y usuario responsable (CP-016b). */
+  historial?: HistorialPedido[];
   cliente: ClienteDetalle;
   entrega: EntregaDetalle | null;
   productos: ProductoLinea[];
@@ -361,4 +363,13 @@ export interface GestionConfig {
     /** Si true, confirmar la recepción descuenta stock ahora mismo. */
     stock_al_recibir: boolean;
   };
+}
+/** Movimiento de pedido_historial_estado (PedidoDetalleResource::historial). */
+export interface HistorialPedido {
+  fecha: string | null;
+  /** PEDIDO | PAGO | CHEQUE | ENVIO | NOTA */
+  tipo: string;
+  estado: string | null;
+  usuario: string;
+  comentario: string | null;
 }

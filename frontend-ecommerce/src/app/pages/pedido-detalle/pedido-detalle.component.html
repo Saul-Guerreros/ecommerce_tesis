@@ -234,6 +234,34 @@
         <app-datos-entrega-card class="uk-margin" [entrega]="pedido.entrega"></app-datos-entrega-card>
 
         <app-datos-facturacion-card class="uk-margin" [facturacion]="pedido.facturacion"></app-datos-facturacion-card>
+
+        <!-- CP-033a: consulta y descarga de la factura electrónica -->
+        <div class="uk-card uk-card-default uk-card-body uk-margin" *ngIf="pedido.factura">
+          <h4 class="uk-card-title">Factura electrónica</h4>
+          <p class="uk-margin-small">Nº <strong>{{ pedido.factura.numero }}</strong></p>
+          <button type="button" class="uk-button uk-button-primary uk-button-small"
+                  *ngIf="pedido.factura.pdf_disponible" [disabled]="abriendoFactura" (click)="verFactura()">
+            <span uk-icon="icon: download; ratio: 0.8"></span>
+            {{ abriendoFactura ? 'Abriendo…' : 'Ver / descargar PDF' }}
+          </button>
+          <p class="uk-text-meta uk-margin-remove" *ngIf="!pedido.factura.pdf_disponible">
+            El PDF estará disponible en cuanto se procese la factura.
+          </p>
+        </div>
+
+        <!-- CP-016a: seguimiento del pedido -->
+        <div class="uk-card uk-card-default uk-card-body uk-margin" *ngIf="pedido.historial?.length">
+          <h4 class="uk-card-title">Seguimiento</h4>
+          <ul class="uk-list uk-list-divider uk-margin-remove">
+            <li *ngFor="let h of pedido.historial">
+              <div class="uk-flex uk-flex-between">
+                <span>{{ h.estado || h.tipo }}</span>
+                <span class="uk-text-meta">{{ h.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+              <div class="uk-text-meta">{{ h.tipo === 'PAGO' ? 'Pago' : 'Pedido' }}</div>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </ng-container>

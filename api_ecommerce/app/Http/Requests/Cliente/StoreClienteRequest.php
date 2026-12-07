@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Cliente;
 
+use App\Rules\RucParaguayo;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\FechaNacimiento;
@@ -36,7 +37,7 @@ class StoreClienteRequest extends FormRequest
 
             // --- Datos de cliente ---
             'cli_tpcid'  => ['required','integer','exists:tipo_cliente,tpc_id'],
-            'cli_ruc'    => ['nullable','string','max:45','regex:/^\d{1,15}-\d$/',
+            'cli_ruc'    => ['nullable','string','max:45',new RucParaguayo(),
                                 Rule::unique('cliente','cli_ruc')->ignore($cliId, 'cli_id')],
             'cli_estado' => ['required','integer', Rule::in([0,1])],
 

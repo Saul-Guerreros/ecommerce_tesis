@@ -42,6 +42,9 @@ class OpcionesAdmin
                 'nombre' => 'Ventas',
                 'opciones' => [
                     ['permiso' => 'pedidos.ver', 'nombre' => 'Pedidos', 'urls' => ['/pedidos'], 'fijo' => false],
+                    // Acciones sin pantalla propia dentro del detalle del pedido (CP-015a..d, CP-031a).
+                    ['permiso' => 'pedidos.gestionar', 'nombre' => 'Cambiar el estado de los pedidos', 'urls' => [], 'fijo' => false],
+                    ['permiso' => 'pedidos.pago.verificar', 'nombre' => 'Validar/rechazar pagos y cheques, facturar y cobrar pedidos', 'urls' => [], 'fijo' => false],
                     ['permiso' => 'facturas-venta.ver', 'nombre' => 'Facturas de venta', 'urls' => ['/facturas-venta'], 'fijo' => false],
                     ['permiso' => 'notas-credito-venta.ver', 'nombre' => 'Notas de crédito de venta', 'urls' => ['/notas-credito-venta'], 'fijo' => false],
                     ['permiso' => 'solicitudes-credito.ver', 'nombre' => 'Gestión de créditos', 'urls' => ['/solicitudes-credito'], 'fijo' => false],

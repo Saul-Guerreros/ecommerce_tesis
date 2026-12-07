@@ -179,14 +179,10 @@ class PagoPedidoRequest extends FormRequest
         return [PagoPedidoService::MODO_UNICO, PagoPedidoService::MODO_DIVIDIDO];
     }
 
+    /** Solo los métodos habilitados en Datos de Pago (CP-020a). */
     private function codigosValidos(): array
     {
-        return [
-            MetodoPago::TRANSFERENCIA,
-            MetodoPago::BILLETERA_MOVIL,
-            MetodoPago::CONTRAENTREGA,
-            MetodoPago::CHEQUE,
-        ];
+        return MetodoPago::activos()->pluck('mpa_codigo')->all();
     }
 
         /** Tipos que el administrador dejó habilitados en Datos de Pago. */

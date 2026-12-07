@@ -22,6 +22,19 @@ use Illuminate\Support\Facades\Storage;
  */
 class PerfilClienteController extends Controller
 {
+    /**
+     * Relaciones que necesita PerfilClienteResource. Se centralizan para
+     * que show() y update() no vuelvan a desincronizarse (CP-003a: update
+     * seguia cargando direcciones.barrio/calle, relaciones que ya no
+     * existen, y respondia 500 despues de haber guardado).
+     */
+    private const RELACIONES_PERFIL = [
+        'persona.contactos',
+        'persona.cliente.tipoCliente',
+        'persona.tipoDocumento',
+        'persona.direcciones.ciudad.departamento',
+    ];
+
     public function __construct()
     {
         $this->middleware('auth:api');
@@ -32,12 +45,7 @@ class PerfilClienteController extends Controller
     {
         $usuario = $this->clienteAutenticado();
 
-        $usuario->load([
-            'persona.contactos',
-            'persona.cliente.tipoCliente',
-            'persona.tipoDocumento',
-            'persona.direcciones.ciudad.departamento',   // <-- antes: direcciones.barrio.ciudad + direcciones.calle
-        ]);
+        $usuario->load(self::RELACIONES_PERFIL);
 
         return response()->json([
             'data' => new PerfilClienteResource($usuario),
@@ -96,13 +104,7 @@ class PerfilClienteController extends Controller
 
         });
 
-        $usuario->refresh()->load([
-            'persona.contactos',
-            'persona.cliente.tipoCliente',
-            'persona.tipoDocumento',
-            'persona.direcciones.barrio.ciudad',
-            'persona.direcciones.calle',
-        ]);
+        $usuario->refresh()->load(self::RELACIONES_PERFIL);
 
         return response()->json([
             'message' => 'Perfil actualizado correctamente.',

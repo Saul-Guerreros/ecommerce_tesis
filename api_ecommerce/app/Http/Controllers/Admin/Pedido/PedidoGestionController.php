@@ -76,6 +76,7 @@ class PedidoGestionController extends Controller
         'pagos.cheque.usuarioReceptor.persona',
         'pagos.cheque.motivoRechazo',
         'factura.fe',
+        'historial.usuario.persona',
     ];
 
     public function __construct(

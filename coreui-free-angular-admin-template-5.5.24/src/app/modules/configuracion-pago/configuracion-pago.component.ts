@@ -52,6 +52,14 @@ export class ConfiguracionPagoComponent implements OnInit {
       // 'in:RECEPCION,ACREDITACION', así que el control no necesita más
       // que su valor por defecto: la pantalla solo ofrece esas dos.
       ctn_cheque_stock: ['RECEPCION'],
+
+      // Habilitado/deshabilitado de cada método en el checkout (CP-020a).
+      metodos_pago: this.fb.group({
+        TRANSFERENCIA: [true],
+        BILLETERA_MOVIL: [true],
+        CONTRAENTREGA: [true],
+        CHEQUE: [true],
+      }),
     });
   }
 
@@ -84,14 +92,25 @@ export class ConfiguracionPagoComponent implements OnInit {
 
   // ---------- Cheque: reglas de "al menos uno" ----------
 
+  /** Cheque apagado: sus tipos y modalidades no se usan, no se exigen. */
+  get chequeHabilitado(): boolean {
+    return !!this.form.value.metodos_pago?.CHEQUE;
+  }
+
+  get sinMetodoHabilitado(): boolean {
+    return !Object.values(this.form.value.metodos_pago ?? {}).some(Boolean);
+  }
+
   /** Ningún tipo marcado: el cliente no tendría qué elegir al pagar con cheque. */
   get sinTipoCheque(): boolean {
-    return !this.form.value.ctn_pago_cheque_vista && !this.form.value.ctn_pago_cheque_diferido;
+    return this.chequeHabilitado
+      && !this.form.value.ctn_pago_cheque_vista && !this.form.value.ctn_pago_cheque_diferido;
   }
 
   /** Ninguna modalidad habilitada: el cheque no se podría usar en ningún pedido. */
   get sinModalidadCheque(): boolean {
-    return !this.form.value.ctn_pago_cheque_retiro && !this.form.value.ctn_pago_cheque_envio;
+    return this.chequeHabilitado
+      && !this.form.value.ctn_pago_cheque_retiro && !this.form.value.ctn_pago_cheque_envio;
   }
 
   /**
@@ -116,7 +135,7 @@ export class ConfiguracionPagoComponent implements OnInit {
 
     // Las dos reglas ya se ven en pantalla mientras se cumplen; acá se
     // impide el guardado. El backend las vuelve a exigir.
-    if (this.sinTipoCheque || this.sinModalidadCheque) {
+    if (this.sinMetodoHabilitado || this.sinTipoCheque || this.sinModalidadCheque) {
       this.toastr.error('Revise la configuración del cheque', 'Validación');
       return;
     }

@@ -42,7 +42,7 @@
         <tr>
           <th>Fecha</th><th>Producto</th><th>Depósito</th><th class="text-center">Tipo</th>
           <th class="text-end">Cantidad</th><th class="text-end">Costo unit.</th>
-          <th class="text-end">Saldo cant.</th><th>Origen</th>
+          <th class="text-end">Saldo cant.</th><th>Origen</th><th>Documento</th><th>Usuario</th>
         </tr>
       </thead>
       <tbody>
@@ -59,8 +59,10 @@
           <td class="text-end">{{ m.mst_cosuni | number:'1.0-4' }}</td>
           <td class="text-end">{{ m.mst_salcan | number:'1.0-4' }}</td>
           <td>{{ m.origen }}</td>
+          <td>{{ m.documento || '—' }}</td>
+          <td class="small">{{ m.usuario || 'Sistema' }}</td>
         </tr>
-        <tr *ngIf="movimientos.length === 0"><td colspan="8" class="text-center">Sin movimientos registrados</td></tr>
+        <tr *ngIf="movimientos.length === 0"><td colspan="10" class="text-center">Sin movimientos registrados</td></tr>
       </tbody>
     </table>
   </c-card-body>

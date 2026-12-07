@@ -51,6 +51,11 @@ class CheckoutEntregaService
             'envio'         => [
                 'modo'         => $config->cfe_modo,
                 'costo'        => $config->costoEnvioPara($subtotal),
+                // En modo "sucursal" el costo depende de la ciudad de cada
+                // dirección: el Paso 1 lo muestra al elegirla (CP-013a).
+                'costos_por_direccion' => $direcciones
+                    ->mapWithKeys(fn ($d) => [$d->dir_id => $config->costoEnvioPara($subtotal, $d->dir_ciuid)])
+                    ->all(),
                 'gratis_desde' => (float) ($config->cfe_monto_minimo ?? 0),
                 'subtotal'     => $subtotal,
                 'impuestos'    => $this->impuestosCarrito($usuario),
@@ -60,6 +65,9 @@ class CheckoutEntregaService
             // Paso 1 la usa para decidir qué aviso mostrar (o ninguno, si
             // el cheque se acepta en las dos).
             'cheque_aceptado' => ConfiguracionTienda::actual()->chequeAceptadoPorModalidad(),
+
+            // Condición de retiro (CP-020c): se muestra al elegir la sucursal.
+            'plazo_retiro_dias' => (int) (ConfiguracionTienda::actual()->ctn_retdias ?? 0),
         ];
     }
 
@@ -180,11 +188,12 @@ class CheckoutEntregaService
         ];
     }
 
-    // TODO (Parte 2 - Checkout): cuando cfe_modo === 'sucursal', costoEnvioPara()
-    // debe delegarse en EnvioService::resolverSucursalYCosto() para elegir la
-    // sucursal con stock y menor tarifa según la ciudad de destino. Hoy ese modo
-    // sigue devolviendo cfe_costo_fijo (null -> 0) como fallback, así que nada
-    // rompe mientras se implementa la Parte 2.
+    /**
+     * En modo "sucursal" el costo sale de la tarifa de la ciudad de destino
+     * (ConfiguracionEnvio::costoEnvioPara). Antes este método ignoraba la
+     * ciudad y siempre cobraba el costo fijo, por eso una tarifa cargada
+     * para Asunción nunca llegaba al pedido (CP-013a / CP-020b).
+     */
     private function resolverEnvio(Persona $persona, int $direccionId, Usuario $usuario): array
     {
         $direccion = $persona->direcciones()
@@ -192,7 +201,7 @@ class CheckoutEntregaService
             ->findOrFail($direccionId);
 
         $costo = ConfiguracionEnvio::actual()
-            ->costoEnvioPara($this->subtotalCarrito($usuario));
+            ->costoEnvioPara($this->subtotalCarrito($usuario), $direccion->dir_ciuid);
 
         return [
             'dir_id'       => $direccion->dir_id,

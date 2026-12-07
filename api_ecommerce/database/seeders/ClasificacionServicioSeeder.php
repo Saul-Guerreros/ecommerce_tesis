@@ -85,6 +85,7 @@ class ClasificacionServicioSeeder extends Seeder
             'VIRUS'        => 'MALWARE',
             'DANO_LIQUIDO' => 'HARDWARE',
             'NB_PANTALLA'  => 'PANTALLA',
+            'PANTALLA_DANADA' => 'PANTALLA',
             'NB_TECLADO'   => 'HARDWARE',
             'NB_BATERIA'   => 'ENERGIA',
             'NB_BISAGRA'   => 'HARDWARE',

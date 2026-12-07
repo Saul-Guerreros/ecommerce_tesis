@@ -44,9 +44,9 @@ class PerfilClienteResource extends JsonResource
 
             'direccion_predeterminada' => $dirPredet ? [
                 'dir_id'      => $dirPredet->dir_id,
-                'barrio'      => $dirPredet->barrio?->bar_descri,
-                'ciudad'      => $dirPredet->barrio?->ciudad?->ciu_descri,
-                'calle'       => $dirPredet->calle?->cal_descri,
+                'barrio'      => $dirPredet->dir_barrio,
+                'ciudad'      => $dirPredet->ciudad?->ciu_descri,
+                'calle'       => $dirPredet->dir_calle,
                 'dir_nrocasa' => $dirPredet->dir_nrocasa,
             ] : null,
         ];

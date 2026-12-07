@@ -39,6 +39,21 @@ class AjusteInventario extends Model
         return $this->belongsTo(Deposito::class, 'aji_depid', 'dpo_id');
     }
 
+    public function usuario()
+    {
+        return $this->belongsTo(\App\Models\Usuario::class, 'aji_usuid', 'usu_id');
+    }
+
+    public function usuarioConfirmo()
+    {
+        return $this->belongsTo(\App\Models\Usuario::class, 'aji_usconf', 'usu_id');
+    }
+
+    public function usuarioAnulo()
+    {
+        return $this->belongsTo(\App\Models\Usuario::class, 'aji_usanul', 'usu_id');
+    }
+
     public function detalle()
     {
         return $this->hasMany(AjusteInventarioDetalle::class, 'aid_ajiid', 'aji_id');

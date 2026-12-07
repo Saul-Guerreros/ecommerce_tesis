@@ -25,7 +25,17 @@ class AjusteInventarioResource extends JsonResource
             'tpa_natura' => $this->whenLoaded('tipoAjuste', fn () => $this->tipoAjuste->tpa_natura),
             'dpo_nombre' => $this->whenLoaded('deposito', fn () => $this->deposito->dpo_nombre),
 
+            // Constancia del usuario responsable (CP-023a).
+            'usuario_registro' => $this->whenLoaded('usuario', fn () => $this->nombreDe($this->usuario)),
+            'usuario_confirmo' => $this->whenLoaded('usuarioConfirmo', fn () => $this->nombreDe($this->usuarioConfirmo)),
+            'usuario_anulo'    => $this->whenLoaded('usuarioAnulo', fn () => $this->nombreDe($this->usuarioAnulo)),
+
             'detalle' => AjusteInventarioDetalleResource::collection($this->whenLoaded('detalle')),
         ];
+    }
+
+    private function nombreDe($usuario): ?string
+    {
+        return $usuario ? ($usuario->persona?->nombre_completo ?? $usuario->usu_login) : null;
     }
 }

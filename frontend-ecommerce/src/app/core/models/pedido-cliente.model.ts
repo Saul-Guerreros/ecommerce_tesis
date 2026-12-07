@@ -128,6 +128,10 @@ export interface PedidoDetalle {
   productos: ProductoResumenCardItem[];
   totales: { subtotal: number; impuestos: number; costo_envio: number; total: number };
   facturacion: FacturacionResumenCard | null;
+  /** Factura electrónica emitida (CP-033a); null mientras no tenga número fiscal. */
+  factura?: { numero: string; pdf_disponible: boolean } | null;
+  /** Seguimiento: cambios de estado del pedido y del pago (CP-016a). */
+  historial?: HistorialPedidoCliente[];
   pagos: PagoDetalle[];
 }
 
@@ -149,3 +153,11 @@ export interface PedidoPendienteItem {
   productos_adicionales: number;
 }
 
+
+/** Cambio de estado visible para el cliente (sin usuario ni comentarios internos). */
+export interface HistorialPedidoCliente {
+  fecha: string | null;
+  /** PEDIDO | PAGO */
+  tipo: string;
+  estado: string | null;
+}

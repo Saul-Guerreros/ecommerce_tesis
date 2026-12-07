@@ -70,6 +70,11 @@ export class PedidoClienteService {
    * se pide el archivo como Blob (con el token puesto) y recién ese Blob
    * se abre en una pestaña nueva.
    */
+  /** KuDE (PDF) de la factura electrónica del pedido (CP-033a). */
+  facturaKude(numero: string): Observable<Blob> {
+    return this.http.get(`${this.URL}/${numero}/factura/kude`, { responseType: 'blob' });
+  }
+
   descargarArchivo(url: string): Observable<Blob> {
     return this.http.get(url, { responseType: 'blob' });
   }

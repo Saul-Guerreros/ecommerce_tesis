@@ -20,7 +20,7 @@ class AjusteInventarioController extends Controller
     // GET /api/admin/ajustes-inventario?search=&deposito=&estado=
     public function index(Request $request): JsonResponse
     {
-        $query = AjusteInventario::with(['tipoAjuste', 'deposito']);
+        $query = AjusteInventario::with(['tipoAjuste', 'deposito', 'usuario.persona', 'usuarioConfirmo.persona', 'usuarioAnulo.persona']);
 
         if ($request->filled('search')) {
             $search = '%' . strtolower($request->search) . '%';
@@ -64,7 +64,7 @@ class AjusteInventarioController extends Controller
     // GET /api/admin/ajustes-inventario/{id}
     public function show(int $id): JsonResponse
     {
-        $ajuste = AjusteInventario::with(['tipoAjuste', 'deposito', 'detalle.producto'])->find($id);
+        $ajuste = AjusteInventario::with(['tipoAjuste', 'deposito', 'usuario.persona', 'usuarioConfirmo.persona', 'usuarioAnulo.persona', 'detalle.producto'])->find($id);
 
         if (!$ajuste) {
             return response()->json(['message' => 'Ajuste no encontrado'], 404);
@@ -80,7 +80,7 @@ class AjusteInventarioController extends Controller
         $lineas = $request->input('detalle');
 
         $ajuste = $this->service->store($datos, $lineas, (int) $datos['aji_depid']);
-        $ajuste->load(['tipoAjuste', 'deposito', 'detalle.producto']);
+        $ajuste->load(['tipoAjuste', 'deposito', 'usuario.persona', 'usuarioConfirmo.persona', 'usuarioAnulo.persona', 'detalle.producto']);
 
         return response()->json([
             'message' => 'Ajuste guardado como borrador. Todavía no impacta el stock.',
@@ -103,7 +103,7 @@ class AjusteInventarioController extends Controller
             return response()->json(['message' => $e->getMessage()], 409);
         }
 
-        $ajuste->load(['tipoAjuste', 'deposito', 'detalle.producto']);
+        $ajuste->load(['tipoAjuste', 'deposito', 'usuario.persona', 'usuarioConfirmo.persona', 'usuarioAnulo.persona', 'detalle.producto']);
 
         return response()->json([
             'message' => 'Ajuste confirmado correctamente. Stock y costo promedio actualizados.',
@@ -126,7 +126,7 @@ class AjusteInventarioController extends Controller
             return response()->json(['message' => $e->getMessage()], 409);
         }
 
-        $ajuste->load(['tipoAjuste', 'deposito', 'detalle.producto']);
+        $ajuste->load(['tipoAjuste', 'deposito', 'usuario.persona', 'usuarioConfirmo.persona', 'usuarioAnulo.persona', 'detalle.producto']);
 
         return response()->json([
             'message' => 'Ajuste anulado correctamente. Stock revertido.',

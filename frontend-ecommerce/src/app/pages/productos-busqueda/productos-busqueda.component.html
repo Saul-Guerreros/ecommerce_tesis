@@ -179,9 +179,35 @@
             </ul>
 
             @if (productos.length === 0) {
-              <div class="uk-text-center uk-text-muted uk-margin-large-top uk-margin-large-bottom">
-                No se encontraron productos con los filtros seleccionados.
+              <!-- CP-009e: sin coincidencias se ofrecen alternativas en vez de una pantalla vacía -->
+              <div class="uk-text-center uk-margin-large-top uk-margin-medium-bottom">
+                @if (busqueda) {
+                  <p class="uk-text-lead uk-margin-small-bottom">No encontramos productos para «{{ busqueda }}».</p>
+                  <p class="uk-text-muted uk-margin-remove">Revisá la ortografía, probá con otras palabras o explorá estas opciones.</p>
+                } @else {
+                  <p class="uk-text-muted">No se encontraron productos con los filtros seleccionados.</p>
+                }
+                @if (chipsFiltros.length > 0 || busqueda) {
+                  <button type="button" class="uk-button uk-button-default uk-margin-small-top" (click)="limpiarFiltros()">
+                    Ver todo el catálogo
+                  </button>
+                }
               </div>
+
+              @if (categoriasSugeridas.length > 0) {
+                <div class="uk-text-center uk-margin-medium-bottom">
+                  <div class="uk-text-meta uk-margin-small-bottom">Categorías disponibles</div>
+                  <div class="filtros-aplicados uk-flex-center">
+                    @for (cat of categoriasSugeridas; track cat.cat_id) {
+                      <button type="button" class="chip-filtro" (click)="verCategoria(cat.cat_id)">
+                        {{ cat.cat_nombre }} ({{ cat.productos_count }})
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <app-recomendaciones tipo="para-ti" titulo="Te puede interesar" [limite]="8"></app-recomendaciones>
             }
 
             @if (ultimaPagina > 1) {

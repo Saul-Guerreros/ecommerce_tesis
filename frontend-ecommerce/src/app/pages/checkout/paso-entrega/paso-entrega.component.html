@@ -55,6 +55,13 @@
             <strong>{{ s.suc_nombre }}</strong>
             <div class="uk-text-meta">{{ s.suc_direccion }}<span *ngIf="s.ciudad"> — {{ s.ciudad }}</span></div>
             <div class="uk-text-meta" *ngIf="s.suc_horario"><span uk-icon="icon: clock; ratio: 0.8"></span> {{ s.suc_horario }}</div>
+            <!-- CP-020c: condición de retiro visible al elegir la sucursal -->
+            <div class="uk-text-small uk-text-primary uk-margin-xsmall-top"
+                 *ngIf="plazoRetiroDias > 0 && form.value.suc_id === s.suc_id">
+              <span uk-icon="icon: info; ratio: 0.8"></span>
+              Tenés {{ plazoRetiroDias }} {{ plazoRetiroDias === 1 ? 'día hábil' : 'días hábiles' }} para retirar
+              desde que te avisemos que el pedido está listo.
+            </div>
           </div>
         </label>
 

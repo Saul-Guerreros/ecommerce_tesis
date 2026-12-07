@@ -20,6 +20,19 @@
   </div>
 </div>
 
+<div class="row g-2 mb-3 align-items-center">
+  <div class="col-md-6">
+    <input cFormControl list="productos-pronostico" placeholder="Consultar el pronóstico de cualquier producto (código o nombre)..."
+      [(ngModel)]="productoTexto" (focus)="cargarProductos()" />
+    <datalist id="productos-pronostico">
+      <option *ngFor="let p of productos" [value]="etiquetaProducto(p)"></option>
+    </datalist>
+  </div>
+  <div class="col-md-2">
+    <button cButton color="info" class="w-100 text-white" [disabled]="!productoElegido" (click)="verPronosticoProducto()">Ver pronóstico</button>
+  </div>
+</div>
+
 <div class="text-muted small mb-2" *ngIf="!cargando">{{ alertas.length }} alerta(s) encontrada(s)</div>
 <div class="text-center py-4" *ngIf="cargando"><c-spinner color="primary"></c-spinner></div>
 
@@ -101,6 +114,6 @@
 <app-cerrar-alerta [visible]="cierreVisible" [alerta]="seleccionada" [modo]="modoCierre"
   (visibleChange)="cierreVisible = $event" (confirmar)="confirmarCierre($event)"></app-cerrar-alerta>
 
-<app-detalle-pronostico [visible]="detalleVisible" [productoId]="seleccionada?.producto_id ?? null"
+<app-detalle-pronostico [visible]="detalleVisible" [productoId]="seleccionada?.producto_id ?? productoConsulta"
   [depositoId]="seleccionada?.deposito_id ?? null" [puedeGestionar]="puedeGestionar"
   (visibleChange)="detalleVisible = $event" (actualizado)="onDetalleActualizado()"></app-detalle-pronostico>

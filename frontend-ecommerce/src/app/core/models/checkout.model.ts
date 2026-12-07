@@ -27,6 +27,8 @@ export interface TitularCheckout {
 export interface ConfigEnvio {
   modo: 'gratis' | 'fijo' | 'sucursal';
   costo: number;
+  /** Modo "sucursal": costo según la ciudad de cada dirección (dir_id -> costo). */
+  costos_por_direccion?: Record<number, number>;
   gratis_desde: number;
   subtotal: number;
   impuestos: number;
@@ -78,6 +80,8 @@ export interface ConfigEntregaResponse {
   carrito_vacio: boolean;
   envio: ConfigEnvio;
   cheque_aceptado: ChequeAceptado;
+  /** Días hábiles para retirar desde que el pedido queda listo (Configuración de la tienda). */
+  plazo_retiro_dias?: number;
   // Alimenta la tarjeta "Productos en Carrito" del Paso 1.
   items: CarritoItem[];
   entrega: EntregaCheckout | null;

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Configuracion;
 
 use App\Models\Configuracion\ConfiguracionTienda;
+use App\Models\Pedido\MetodoPago;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -51,6 +52,11 @@ class ConfiguracionTiendaRequest extends FormRequest
 
             // Momento en que el cheque descuenta stock real.
             'ctn_cheque_stock' => ['sometimes', 'required', 'in:RECEPCION,ACREDITACION'],
+
+            // Habilitar/deshabilitar cada método en el checkout (CP-020a):
+            // { "TRANSFERENCIA": true, "CHEQUE": false, ... }
+            'metodos_pago'   => ['sometimes', 'array'],
+            'metodos_pago.*' => ['boolean'],
         ];
     }
 
@@ -65,6 +71,17 @@ class ConfiguracionTiendaRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $v) {
+            if ($this->has('metodos_pago')) {
+                $this->validarMetodos($v);
+            }
+
+            // Con el cheque deshabilitado sus opciones no se usan: no se
+            // exige dejar un tipo ni una modalidad marcados. Antes esta
+            // regla impedía apagar el cheque (CP-020a).
+            if (!$this->chequeHabilitado()) {
+                return;
+            }
+
             $this->exigirAlMenosUno(
                 $v, self::CAMPOS_TIPO,
                 'Debe permitir al menos un tipo de cheque.',
@@ -75,6 +92,39 @@ class ConfiguracionTiendaRequest extends FormRequest
                 'El cheque debe aceptarse en al menos una modalidad de entrega.',
             );
         });
+    }
+
+    private function validarMetodos(Validator $v): void
+    {
+        $recibidos = (array) $this->input('metodos_pago', []);
+        $codigos   = MetodoPago::pluck('mpa_codigo')->all();
+
+        if ($desconocidos = array_diff(array_keys($recibidos), $codigos)) {
+            $v->errors()->add('metodos_pago', 'Método de pago desconocido: ' . implode(', ', $desconocidos) . '.');
+            return;
+        }
+
+        $habilitados = MetodoPago::pluck('mpa_estado', 'mpa_codigo')
+            ->map(fn ($estado, $codigo) => array_key_exists($codigo, $recibidos)
+                ? filter_var($recibidos[$codigo], FILTER_VALIDATE_BOOLEAN)
+                : (bool) $estado)
+            ->filter();
+
+        if ($habilitados->isEmpty()) {
+            $v->errors()->add('metodos_pago', 'Debe quedar al menos un método de pago habilitado.');
+        }
+    }
+
+    /** Estado efectivo del cheque: el que llega en la petición o el guardado. */
+    private function chequeHabilitado(): bool
+    {
+        $recibidos = (array) $this->input('metodos_pago', []);
+
+        if (array_key_exists(MetodoPago::CHEQUE, $recibidos)) {
+            return filter_var($recibidos[MetodoPago::CHEQUE], FILTER_VALIDATE_BOOLEAN);
+        }
+
+        return (bool) MetodoPago::where('mpa_codigo', MetodoPago::CHEQUE)->value('mpa_estado');
     }
 
     private function exigirAlMenosUno(Validator $v, array $campos, string $mensaje): void

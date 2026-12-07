@@ -12,6 +12,8 @@ import { CargandoIaComponent } from '../../shared/components/cargando-ia/cargand
 import { Router } from '@angular/router';
 import { ProductoCardComponent } from '../../shared/components/producto-card/producto-card.component';
 import { ActividadTiendaService } from '../../core/services/actividad-tienda.service';
+import { RecomendacionesComponent } from '../../shared/components/recomendaciones/recomendaciones.component';
+import { CategoriaFiltro } from '../../core/models/filtro-productos.model';
 
 type Orden = 'relevancia' | 'nuevos' | 'precio_asc' | 'precio_desc';
 
@@ -28,7 +30,7 @@ interface ChipFiltro {
 @Component({
   selector: 'app-productos-busqueda',
   standalone: true,
-    imports: [CommonModule, FormsModule, RouterModule, CargandoIaComponent, ProductoCardComponent],
+    imports: [CommonModule, FormsModule, RouterModule, CargandoIaComponent, ProductoCardComponent, RecomendacionesComponent],
   templateUrl: './productos-busqueda.component.html',
   styleUrl: './productos-busqueda.component.css',
 })
@@ -209,6 +211,25 @@ export class ProductosBusquedaComponent implements OnInit, OnDestroy {
   toggleMarca(marId: number): void {
     const i = this.marcasSeleccionadas.indexOf(marId);
     i !== -1 ? this.marcasSeleccionadas.splice(i, 1) : this.marcasSeleccionadas.push(marId);
+    this.onFiltroChange();
+  }
+
+  /** Alternativas cuando la búsqueda no encuentra nada (CP-009e): las categorías con más productos. */
+  get categoriasSugeridas(): CategoriaFiltro[] {
+    return [...(this.config?.categorias ?? [])]
+      .filter((c) => c.productos_count > 0)
+      .sort((a, b) => b.productos_count - a.productos_count)
+      .slice(0, 6);
+  }
+
+  /** Desde "sin resultados": deja la búsqueda y muestra esa categoría. */
+  verCategoria(catId: number): void {
+    this.busqueda = '';
+    this.marcasSeleccionadas = [];
+    this.precioMin = null;
+    this.precioMax = null;
+    this.soloOferta = false;
+    this.categoriasSeleccionadas = [catId];
     this.onFiltroChange();
   }
 

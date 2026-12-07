@@ -79,6 +79,9 @@ class ServicioClienteResource extends JsonResource
             // ---- Pago del servicio (solo en el detalle) ----
             'pago' => $this->when($this->relationLoaded('pagos'), fn () => $this->pagoVisible()),
 
+            // CP-037a: diagnóstico preliminar (IA) generado al registrar la solicitud.
+            'diagnostico_preliminar' => $this->whenLoaded('diagnosticoPreliminar', fn () => $this->diagnosticoVisible()),
+
             'historial' => $this->whenLoaded('historial', fn () => $this->historial->map(fn ($h) => [
                 'fecha'  => $h->she_fecha?->format('Y-m-d H:i'),
                 'coment' => $h->she_coment,
@@ -90,6 +93,25 @@ class ServicioClienteResource extends JsonResource
      * El cliente solo ve el presupuesto desde que se le envía (los borradores
      * y la validación interna no son visibles). Sin depósito ni stock.
      */
+    /**
+     * Mismo contenido que el cliente vio al pedir el diagnóstico (resumen,
+     * posibles causas, servicios y estimación), sin los datos internos de
+     * evaluación (coincidencia con el técnico).
+     */
+    private function diagnosticoVisible(): ?array
+    {
+        $d = $this->diagnosticoPreliminar;
+        if (!$d) {
+            return null;
+        }
+
+        $datos = (new DiagnosticoPreliminarResource($d))->resolve();
+
+        return array_intersect_key($datos, array_flip([
+            'resumen', 'confianza', 'garantia', 'fallas', 'trabajos', 'estimacion', 'creado',
+        ]));
+    }
+
     private function presupuestoVisible(): ?array
     {
         $p = $this->ordenServicio?->presupuestoActual;

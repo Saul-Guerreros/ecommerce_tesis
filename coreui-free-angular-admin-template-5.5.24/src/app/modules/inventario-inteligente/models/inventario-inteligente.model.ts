@@ -81,6 +81,9 @@ export interface PronosticoProducto {
   producto: { id: number; codigo: string | null; nombre: string; lead_time: number | null };
   deposito_id: number;
   clasificacion: 'regular' | 'intermitente' | 'insuficiente' | null;
+  /** CP-040a: false si el historial no alcanza para pronosticar. */
+  datos_suficientes?: boolean;
+  mensaje?: string | null;
   adi: number | null;
   historial: PuntoSerie[];
   pronostico: PuntoSerie[];

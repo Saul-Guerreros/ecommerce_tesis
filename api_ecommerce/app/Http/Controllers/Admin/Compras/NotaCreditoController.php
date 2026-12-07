@@ -102,8 +102,8 @@ class NotaCreditoController extends Controller
 
         return response()->json([
             'message' => $afectaStock
-                ? 'Nota de Crédito registrada. Stock descontado del depósito de la compra.'
-                : 'Nota de Crédito registrada. Costo promedio del stock disponible actualizado.',
+                ? 'Nota de Crédito registrada. Stock descontado del depósito de la compra y saldo del proveedor reducido.'
+                : 'Nota de Crédito registrada. Costo promedio del stock disponible y saldo del proveedor actualizados.',
             'data'    => new NotaCreditoResource($nota),
         ], 201);
     }

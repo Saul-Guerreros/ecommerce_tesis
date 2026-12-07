@@ -27,12 +27,15 @@ class PedidoClienteDetalleResource extends JsonResource
     use DescribeEstadoPago;
     use DescribePlazoCheque;
     use DescribeEstadoCheque;
+    use DescribeHistorial;
 
     public function toArray(Request $request): array
     {
         return [
             'ped_numero' => $this->ped_numero,
             'ped_creado' => $this->ped_creado?->toIso8601String(),
+            // Seguimiento: cambios de estado del pedido y del pago (CP-016a).
+            'historial'  => $this->armarHistorial(paraCliente: true),
             // El plazo se muestra en los dos casos en que la pelota está
             // del lado del cliente: nunca declaró su pago, o tiene un
             // comprobante rechazado que puede reemplazar. En el resto el
@@ -86,6 +89,10 @@ class PedidoClienteDetalleResource extends JsonResource
             ],
 
             'facturacion' => $this->armarFacturacion(),
+
+            // Factura electrónica del pedido (CP-033a): número y si el KuDE
+            // (PDF) ya se puede descargar desde "Mis pedidos".
+            'factura' => $this->armarFactura(),
 
             'pagos' => $this->pagos->values()->map(fn ($p) => [
                 'ppa_id'            => (int) $p->ppa_id,
@@ -186,6 +193,21 @@ class PedidoClienteDetalleResource extends JsonResource
             'ciudad'       => $entrega->pen_ciudad,
             'departamento' => $entrega->pen_departa,
             'referencia'   => $entrega->pen_referencia,
+        ];
+    }
+
+    private function armarFactura(): ?array
+    {
+        $factura = $this->factura;
+
+        // Solo las facturas con número fiscal (1 Emitida, 2 Cobrada).
+        if (!$factura || !in_array((int) $factura->ven_estado, [1, 2], true)) {
+            return null;
+        }
+
+        return [
+            'numero'         => $factura->ven_nrodoc,
+            'pdf_disponible' => !empty($factura->fe?->vfe_pdf_ruta),
         ];
     }
 

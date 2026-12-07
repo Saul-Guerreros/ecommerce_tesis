@@ -105,6 +105,8 @@ class PedidoClienteService
             'entrega.sucursal',
             'facturacion',
             'detalles.producto.publicacionWeb.imagenes',
+            'factura.fe',
+            'historial',
         ])
             ->where('ped_cliid', $cliente->cli_id)
             ->where('ped_numero', $numero)

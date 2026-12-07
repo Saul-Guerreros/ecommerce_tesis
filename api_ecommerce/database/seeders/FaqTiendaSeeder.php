@@ -14,10 +14,12 @@ class FaqTiendaSeeder extends Seeder
     public function run(): void
     {
         $faqs = [
-            ['horarios', '¿Cuál es el horario de atención?', '[Dias Lunea a Viernes desde las 08:00Hs hasta las 18:00Hs]'],
+            ['horarios', '¿Cuál es el horario de atención?', 'Lunes a viernes de 08:00 a 18:00.'],
             ['retiro',   '¿Dónde queda la tienda?',          '[COMPLETAR: dirección en Capiatá y referencia]'],
             ['envios',   '¿Hacen envíos?',                   '[COMPLETAR: zonas, costo y plazo]'],
-            ['pagos',    '¿Qué formas de pago aceptan?',      'Transferencia bancaria, billetera móvil (Tigo Money) y efectivo contra entrega.'],
+            // Las formas de pago, cuotas, envío y contacto se toman de su configuración
+            // (App\Services\Chat\InformacionTienda); las respuestas "[COMPLETAR…]" no se
+            // envían al asistente hasta que se carguen con datos reales.
             ['garantia', '¿Los productos tienen garantía?',   '[COMPLETAR: plazo y condiciones]'],
             ['general',  '¿Puedo cambiar un producto?',        '[COMPLETAR: política de cambios]'],
         ];

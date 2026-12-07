@@ -45,7 +45,7 @@ class RolPermisoSeeder extends Seeder
             'pedidos.ver',
             'pedidos.exportar',
             'pedidos.gestionar',
-            'pedidos.pago.verificar',   // se usa en la siguiente etapa
+            'pedidos.pago.verificar',
         ];
 
         foreach ($permisos as $descripcion) {
@@ -57,7 +57,6 @@ class RolPermisoSeeder extends Seeder
             'usuarios.ver', 'usuarios.gestionar',
             'roles.gestionar',
             'chatbot.gestionar',
-            'pedidos.pago.verificar',
         ];
 
         $administrador = Rol::where('rol_descri', 'Administrador')->first();

@@ -18,7 +18,12 @@ class MovimientoStockController extends Controller
     // GET /api/admin/movimientos-stock?producto=&deposito=&tipo=&desde=&hasta=
     public function index(Request $request): JsonResponse
     {
-        $query = MovimientoStock::with(['producto', 'deposito']);
+        $query = MovimientoStock::with([
+            'producto', 'deposito', 'usuario.persona',
+            // Documento de origen (CP-024a)
+            'compraDetalle.compraCab', 'detNotaCredito.notaCredito', 'ajusteDetalle.ajuste',
+            'detallePedido.pedido', 'detNotaCreditoVenta.notaCredito', 'repuestoServicio.orden',
+        ]);
 
         if ($request->filled('producto')) {
             $query->where('mst_stprid', $request->producto);

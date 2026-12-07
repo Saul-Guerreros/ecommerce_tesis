@@ -76,6 +76,10 @@ export interface ServicioCliente {
 
   // Pago del servicio (solo en el detalle; null si no genera cobro)
   pago?: PagoServicioBloque | null;
+
+  // CP-037a: diagnóstico preliminar (IA) obtenido al registrar la solicitud
+  diagnostico_preliminar?: Pick<DiagnosticoIa,
+    'resumen' | 'confianza' | 'garantia' | 'fallas' | 'trabajos' | 'estimacion' | 'creado'> | null;
 }
 
 // ---------- Pago del servicio (C4) ----------

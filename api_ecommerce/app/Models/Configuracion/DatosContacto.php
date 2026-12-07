@@ -35,7 +35,11 @@ class DatosContacto extends Model
 
     protected static function booted(): void
     {
-        $limpiar = fn () => Cache::forget(self::CACHE_PUBLICA);
+        $limpiar = function () {
+            Cache::forget(self::CACHE_PUBLICA);
+            // El chatbot informa estos datos (CP-042a).
+            Cache::forget(\App\Services\Chat\InstruccionesChat::CACHE_FAQ);
+        };
         static::saved($limpiar);
         static::deleted($limpiar);
     }

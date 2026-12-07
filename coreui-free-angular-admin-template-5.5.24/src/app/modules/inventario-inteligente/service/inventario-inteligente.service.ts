@@ -64,6 +64,13 @@ export class InventarioInteligenteService {
       .pipe(map((res) => res.data));
   }
 
+  /** Productos activos, para consultar el pronóstico de uno sin alerta (CP-040a). */
+  getProductos(): Observable<{ prd_id: number; prd_codinv: string | null; prd_descri: string }[]> {
+    return this.http
+      .get<{ data: { prd_id: number; prd_codinv: string | null; prd_descri: string }[] }>(`${environment.apiUrl}/admin/productos/select`)
+      .pipe(map((res) => res.data));
+  }
+
   actualizarLeadTime(productoId: number, leadTime: number | null): Observable<any> {
     return this.http.patch(`${this.apiUrl}/productos/${productoId}/lead-time`, { lead_time: leadTime })
       .pipe(tap(() => this.refrescarNotificaciones()));

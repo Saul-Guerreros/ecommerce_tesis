@@ -114,6 +114,33 @@ class PedidoClienteController extends Controller
         return $disco->response($comprobante->pco_archiv, basename($comprobante->pco_archiv));
     }
 
+    /**
+     * GET /api/tienda/pedidos/{numero}/factura/kude
+     *
+     * KuDE (representación gráfica en PDF) de la factura electrónica del
+     * pedido (CP-033a). Antes solo existía para servicio técnico; el
+     * panel ya lo servía en PedidoGestionController::kudeFactura.
+     */
+    public function kude(string $numero): StreamedResponse
+    {
+        $cliente = $this->clienteAutenticado();
+        $pedido  = $this->servicio->porNumero($cliente, $numero);
+        $factura = $pedido->factura()->with('fe')->first();
+
+        abort_if(
+            !$factura || !in_array((int) $factura->ven_estado, [1, 2], true),
+            404,
+            'Este pedido todavía no tiene factura emitida.'
+        );
+
+        $ruta  = $factura->fe?->vfe_pdf_ruta;
+        $disco = Storage::disk('local');
+
+        abort_if(!$ruta || !$disco->exists($ruta), 404, 'El PDF de la factura todavía no está disponible.');
+
+        return $disco->response($ruta, "Factura-{$factura->ven_nrodoc}.pdf", ['Content-Type' => 'application/pdf'], 'inline');
+    }
+
     private function clienteAutenticado(): Cliente
     {
         /** @var Usuario $usuario */

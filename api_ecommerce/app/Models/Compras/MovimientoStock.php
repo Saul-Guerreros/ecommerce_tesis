@@ -62,6 +62,21 @@ class MovimientoStock extends Model
         return $this->belongsTo(DetallePedido::class, 'mst_dpdid', 'dpd_id');
     }
     
+    public function ajusteDetalle()
+    {
+        return $this->belongsTo(AjusteInventarioDetalle::class, 'mst_aidid', 'aid_id');
+    }
+
+    public function repuestoServicio()
+    {
+        return $this->belongsTo(\App\Models\Servicio\OrdenServicioRepuesto::class, 'mst_osrid', 'osr_id');
+    }
+
+    public function usuario()
+    {
+        return $this->belongsTo(\App\Models\Usuario::class, 'mst_usuid', 'usu_id');
+    }
+
     /** Línea de NC de venta que originó el reingreso por devolución. */
     public function detNotaCreditoVenta()
     {

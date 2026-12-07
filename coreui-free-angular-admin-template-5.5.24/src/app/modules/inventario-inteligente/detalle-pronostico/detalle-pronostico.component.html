@@ -16,8 +16,10 @@
           (vende en promedio cada {{ datos.adi | number: '1.0-1' }} semana/s)</span>
       </div>
 
+      <div class="alert alert-warning" *ngIf="datos.mensaje">{{ datos.mensaje }}</div>
+
       <!-- Gráfico real vs. pronóstico -->
-      <div style="height: 300px" class="mb-4">
+      <div style="height: 300px" class="mb-4" *ngIf="datos.historial.length || datos.pronostico.length">
         <c-chart type="line" height="300" [data]="grafico" [options]="opciones" />
       </div>
 

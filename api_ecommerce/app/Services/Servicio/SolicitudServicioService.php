@@ -488,6 +488,8 @@ class SolicitudServicioService
                 'detallePedido:dpd_id,dpd_descri', 'garantiaProveedor.proveedor:pro_id,pro_razon',
                 // Pago del servicio (C4)
                 'estadoPago', 'pagos.metodoPago', 'pagos.estadoPago', 'pagos.comprobante', 'pagos.cheque', 'pagos.motivoRechazo',
+                // CP-037a: diagnóstico preliminar que el cliente vio al registrar la solicitud
+                'diagnosticoPreliminar.fallas.falla', 'diagnosticoPreliminar.trabajos.trabajo',
             ])
             ->firstOrFail();
     }
