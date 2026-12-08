@@ -39,13 +39,92 @@ class StockPedidoService
      */
     public function yaDescontado(Pedido $pedido): bool
     {
-        return MovimientoStock::where('mst_tipo', 'S')
+        return $this->salidasVigentes($pedido)->exists();
+    }
+
+    /**
+     * Salidas ('S') de las líneas del pedido que todavía no fueron
+     * revertidas. Una salida revertida tiene una entrada ('E') que la
+     * referencia por mst_revid: el kardex guarda las dos y el saldo neto
+     * del pedido vuelve a cero.
+     */
+    private function salidasVigentes(Pedido $pedido)
+    {
+        return MovimientoStock::query()
+            ->where('mst_tipo', 'S')
             ->whereIn('mst_dpdid', function ($query) use ($pedido) {
                 $query->select('dpd_id')
                     ->from('detalle_pedido')
                     ->where('dpd_pedid', $pedido->ped_id);
             })
-            ->exists();
+            ->whereNotExists(function ($query) {
+                $query->selectRaw('1')
+                    ->from('movimiento_stock as rev')
+                    ->whereColumn('rev.mst_revid', 'movimiento_stock.mst_id')
+                    ->where('rev.mst_tipo', 'E');
+            });
+    }
+
+    /**
+     * Devuelve al depósito lo que descontarDefinitivo() sacó, cuando el pago
+     * que habilitó la salida se cae ANTES de entregar la mercadería (p. ej.
+     * un cheque recibido que después se rechaza).
+     *
+     * Por cada salida vigente nace una entrada que la referencia por
+     * mst_revid, con el mismo costo unitario: el kardex conserva la
+     * trazabilidad y el costo promedio no se distorsiona. La unidad vuelve
+     * también a la reserva, porque el pedido sigue abierto esperando un
+     * nuevo pago; si después se cancela, liberarReserva() la suelta.
+     *
+     * Idempotente: sin salidas vigentes no hace nada.
+     */
+    public function revertirDescuento(Pedido $pedido, ?Usuario $usuario = null): void
+    {
+        $salidas = $this->salidasVigentes($pedido)->orderBy('mst_id')->get();
+
+        foreach ($salidas as $salida) {
+            $stock = Stock::where('sto_prdid', $salida->mst_stprid)
+                ->where('sto_depid', $salida->mst_stdeid)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$stock) {
+                continue;
+            }
+
+            $cantidad      = (float) $salida->mst_cantid;
+            $saldoAnterior = (float) $stock->sto_cantid;
+            $saldoCantidad = $saldoAnterior + $cantidad;
+            $costoSalida   = (float) $salida->mst_cosuni;
+
+            // Costo promedio ponderado: la unidad reingresa al costo con el
+            // que salió.
+            $costoPromedio = $saldoCantidad > 0
+                ? round((max(0.0, $saldoAnterior) * (float) $stock->sto_cosprm + $cantidad * $costoSalida) / $saldoCantidad, 4)
+                : (float) $stock->sto_cosprm;
+
+            $stock->update([
+                'sto_cantid' => $saldoCantidad,
+                'sto_reserv' => (float) $stock->sto_reserv + $cantidad,
+                'sto_cosprm' => $costoPromedio,
+                'sto_actual' => now(),
+            ]);
+
+            MovimientoStock::create([
+                'mst_usuid'  => $usuario?->usu_id,
+                'mst_dpdid'  => $salida->mst_dpdid,
+                'mst_revid'  => $salida->mst_id,
+                'mst_fecha'  => now(),
+                'mst_tipo'   => 'E',
+                'mst_cantid' => $cantidad,
+                'mst_cosuni' => $costoSalida,
+                'mst_salcan' => $saldoCantidad,
+                'mst_salcos' => $costoPromedio,
+                'mst_obs'    => mb_substr('Reversa venta online ' . $pedido->ped_numero, 0, 45),
+                'mst_stprid' => $salida->mst_stprid,
+                'mst_stdeid' => $salida->mst_stdeid,
+            ]);
+        }
     }
 
     /**

@@ -52,9 +52,23 @@ class CuponeController extends Controller
         // que confirmes cual es ese valor en tu tabla "producto".
         $products = Producto::with('publicacionWeb')->orderBy("prd_id","desc")->get();
 
-        // "Primer nivel" = categorias sin padre (cat_idpadr es NULL).
-        // Si prefieres usar el nivel explicito, cambia por: ->where("cat_nivel", 1)
-        $categories = Categoria::whereNull("cat_idpadr")->orderBy("cat_id","desc")->get();
+        // CP-021c: todas las categorías (no solo las de primer nivel), con la
+        // ruta completa en el nombre ("Informática › Notebooks"), para poder
+        // dirigir una campaña o un cupón a una subcategoría puntual. Elegir una
+        // categoría padre alcanza también a sus subcategorías.
+        $todas = Categoria::get(["cat_id", "cat_nombre", "cat_idpadr"])->keyBy("cat_id");
+        $ruta = function (Categoria $c) use ($todas) {
+            $partes = [$c->cat_nombre];
+            $visto = [$c->cat_id => true];
+            while ($c->cat_idpadr && ($c = $todas->get($c->cat_idpadr)) && !isset($visto[$c->cat_id])) {
+                $visto[$c->cat_id] = true;
+                array_unshift($partes, $c->cat_nombre);
+            }
+            return implode(" › ", $partes);
+        };
+        $categories = $todas->map(fn (Categoria $c) => (object) ["cat_id" => $c->cat_id, "cat_nombre" => $ruta($c)])
+            ->sortBy("cat_nombre", SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
         // La tabla "marca" no tiene columna de estado, se listan todas.
         $brands = Marca::orderBy("mar_id","desc")->get();

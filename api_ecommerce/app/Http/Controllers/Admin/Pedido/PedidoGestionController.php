@@ -34,6 +34,7 @@ use App\Http\Requests\Pedido\DescartarChequeRequest;
 use App\Http\Requests\Pedido\RechazarChequeRequest;
 use App\Models\Configuracion\ConfiguracionTienda;
 use App\Models\Pedido\PagoCheque;
+use App\Models\Pedido\EstadoPedido;
 use App\Services\Pedido\ChequeGestionService;
 
 /**
@@ -184,10 +185,13 @@ class PedidoGestionController extends Controller
      * POST /api/admin/pedidos/{pedido}/pagos/{pago}/cheque/descartar
      *
      * Botón [Descartar cheque]: el cliente presentó uno distinto del
-     * declarado. Borra la declaración del checkout; no cancela el pedido.
+     * declarado, o el cheque fue rechazado y va a traer otro. Borra los
+     * datos; no cancela el pedido.
      */
     public function descartarCheque(DescartarChequeRequest $request, Pedido $pedido, int $pago): JsonResponse
     {
+        $estabaRechazado = PagoCheque::where('pch_ppaid', $pago)->value('pch_estado') === PagoCheque::RECHAZADO;
+
         $actualizado = $this->cheques->descartar(
             $pedido,
             $pago,
@@ -196,7 +200,9 @@ class PedidoGestionController extends Controller
         );
 
         return response()->json([
-            'message' => 'Datos del cheque descartados. Cargá los del cheque presentado.',
+            'message' => $estabaRechazado
+                ? 'Cheque descartado. El pago volvió a quedar pendiente: el cliente tiene 48 h para entregar otro cheque.'
+                : 'Datos del cheque descartados. Cargá los del cheque presentado.',
             'data'    => $this->serializar($actualizado),
         ]);
     }
@@ -227,9 +233,9 @@ class PedidoGestionController extends Controller
     /**
      * POST /api/admin/pedidos/{pedido}/pagos/{pago}/cheque/rechazar
      *
-     * Botón [Rechazar cheque]: cancela el pedido y libera la reserva. A
-     * diferencia del comprobante, no hay segunda oportunidad: el cliente no
-     * tiene pantalla para declarar otro cheque.
+     * Botón [Rechazar cheque]: sobre un cheque en espera o recibido. Si ya
+     * había descontado stock, lo devuelve. El pedido sigue abierto para que
+     * el cliente traiga otro cheque, salvo que sea el tercer rechazo.
      */
     public function rechazarCheque(RechazarChequeRequest $request, Pedido $pedido, int $pago): JsonResponse
     {
@@ -240,8 +246,12 @@ class PedidoGestionController extends Controller
             auth('api')->user(),
         );
 
+        $cancelado = $actualizado->estadoPedido?->est_codigo === EstadoPedido::CANCELADO;
+
         return response()->json([
-            'message' => 'Cheque rechazado. El pedido quedó cancelado y el stock liberado.',
+            'message' => $cancelado
+                ? 'Cheque rechazado. Se alcanzó el máximo de rechazos: el pedido quedó cancelado y el stock liberado.'
+                : 'Cheque rechazado. Si el cliente trae otro cheque, usá «Descartar cheque» para cargarlo.',
             'data'    => $this->serializar($actualizado),
         ]);
     }

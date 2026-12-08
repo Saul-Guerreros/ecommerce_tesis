@@ -57,13 +57,14 @@
           <input class="form-check-input" type="checkbox" id="confirmaRechazoCheque"
                  formControlName="confirma" />
           <label class="form-check-label" for="confirmaRechazoCheque">
-            Entiendo que rechazar el cheque <strong>cancela el pedido</strong> y libera
-            el stock reservado.
+            Entiendo que rechazar el cheque deja el pago <strong>rechazado</strong>. Si el
+            cheque ya estaba recibido, el stock descontado <strong>vuelve al depósito</strong>
+            y el pedido regresa a pendiente.
           </label>
         </div>
         <p class="mb-0 mt-2 small">
-          No hay segunda oportunidad: el cliente no puede declarar otro cheque sobre
-          este pedido y tendrá que volver a comprar.
+          El pedido sigue abierto: si el cliente trae otro cheque, usá «Descartar cheque»
+          para cargarlo. Al tercer rechazo el pedido se cancela y se libera la reserva.
         </p>
       </c-alert>
     </form>

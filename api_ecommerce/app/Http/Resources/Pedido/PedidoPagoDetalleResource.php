@@ -132,9 +132,16 @@ class PedidoPagoDetalleResource extends JsonResource
                     // Habilitación de los cuatro botones. La pantalla repite
                     // la regla; la que manda es ChequeGestionService.
                     'puede_editar'    => $chq->estaPendiente(),
-                    'puede_descartar' => $chq->pch_estado === PagoCheque::EN_ESPERA,
+                    // Descartar también un rechazado: el cliente trae
+                    // otro cheque y el pago vuelve a quedar pendiente.
+                    'puede_descartar' => in_array($chq->pch_estado, [PagoCheque::EN_ESPERA, PagoCheque::RECHAZADO], true),
                     'puede_recibir'   => $chq->estaPendiente() && $chq->datosCompletos(),
-                    'puede_rechazar'  => $chq->estaPendiente(),
+                    // Un cheque recibido se puede rechazar mientras no esté
+                    // cobrado: el stock que descontó vuelve al depósito.
+                    'puede_rechazar'  => $chq->estaPendiente()
+                        || ($chq->pch_estado === PagoCheque::RECIBIDO
+                            && $estado !== EstadoPago::CONFIRMADO
+                            && !$cobro),
 
                     // Por qué [Confirmar recepción] está deshabilitado.
                     'falta_datos'     => $chq->estaPendiente() && !$chq->datosCompletos(),

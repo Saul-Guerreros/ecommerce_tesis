@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ClasificacionSolicitudService
 {
-    public const VERSION_PROMPT = 'v2';   // v2: CP-038a / CP-039a
+    public const VERSION_PROMPT = 'v3';   // v3: ejemplos distintos de los casos de prueba (CP-045e)
 
     public function __construct(
         private GeminiClient $gemini,
@@ -312,8 +312,8 @@ class ClasificacionSolicitudService
         - "La notebook se me cayó con agua y no prende, tengo la tesis adentro" -> NOTEBOOK, DANO_LIQUIDO, ALTA
         - "La impresora mancha las hojas" -> IMPRESORA, IMP_CALIDAD, MEDIA
         - "Quiero una limpieza de la PC, anda bien pero hace ruido el ventilador" -> PC, SOBRECALENT, BAJA
-        - "La notebook se apaga sola después de un rato de uso" -> NOTEBOOK, SOBRECALENT, ALTA
-        - "Se me cayó el celular, la pantalla está rota y el táctil no responde" -> (código de celular/smartphone del catálogo), PANTALLA_DANADA, MEDIA
+        - "La PC se reinicia cuando juego media hora y el gabinete está muy caliente" -> PC, SOBRECALENT, ALTA
+        - "El vidrio de la tablet quedó astillado y no reconoce los toques" -> TABLET, falla de pantalla del catálogo (PANTALLA_DANADA si no hay una propia), MEDIA
 
         Catálogo de tipos de dispositivo (código: descripción):
         {$listaTipos}

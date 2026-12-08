@@ -12,11 +12,10 @@ import { PedidosService } from '../service/pedidos.service';
 /**
  * Modal «Rechazar cheque».
  *
- * A diferencia del rechazo de un comprobante, acá no hay segunda
- * oportunidad: el cliente no tiene en «Mis pedidos» ninguna pantalla para
- * declarar otro cheque, así que el rechazo cancela el pedido y libera la
- * reserva de stock. La casilla de confirmación existe por eso, y el texto
- * lo dice sin eufemismos.
+ * Sirve para un cheque en espera o ya recibido. Si estaba recibido, el
+ * backend devuelve al depósito el stock que descontó la recepción. El
+ * pedido no se cancela en el acto: el cliente puede traer otro cheque
+ * (se carga con «Descartar cheque»). Al tercer rechazo se cancela.
  *
  * Los motivos los sirve la API ya filtrados por ámbito: acá no se
  * reconstruye esa regla.

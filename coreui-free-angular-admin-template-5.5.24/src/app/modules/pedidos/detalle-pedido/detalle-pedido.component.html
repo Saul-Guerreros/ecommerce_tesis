@@ -932,9 +932,13 @@
   </c-modal-header>
 
   <c-modal-body>
-    <p class="mb-3">
+    <p class="mb-3" *ngIf="pagoSeleccionado?.cheque?.estado !== 'RECHAZADO'">
       Esto <strong>borra los datos del cheque</strong> que el cliente declaró en el
       checkout. Usalo sólo si el cheque que presentó en la tienda es otro distinto.
+    </p>
+    <p class="mb-3" *ngIf="pagoSeleccionado?.cheque?.estado === 'RECHAZADO'">
+      Esto <strong>borra los datos del cheque rechazado</strong> y deja el pago otra vez
+      <strong>pendiente</strong>. El cliente tendrá 48 h para entregar un nuevo cheque.
     </p>
 
     <div class="mb-0">

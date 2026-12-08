@@ -3,6 +3,7 @@
 namespace App\Services\Pedido;
 
 use App\Models\Configuracion\ConfiguracionTienda;
+use App\Models\Pedido\EstadoPago;
 use App\Models\Pedido\EstadoPedido;
 use App\Models\Pedido\MotivoRechazoPago;
 use App\Models\Pedido\PagoCheque;
@@ -31,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Cuatro operaciones, todas sobre un pago concreto:
  *   - actualizarDatos()     [Editar]
- *   - descartar()           [Descartar cheque]
+ *   - descartar()           [Descartar cheque] (en espera o rechazado)
  *   - confirmarRecepcion()  [Confirmar recepción]
  *   - rechazar()            [Rechazar cheque]
  */
@@ -41,6 +42,7 @@ class ChequeGestionService
         private StockPedidoService $stock,
         private PedidoEstadoService $estados,
         private PagoVerificacionService $verificacion,
+        private EstadoPagoPedidoService $estadoPago,
     ) {}
 
     // ---------- Editar los datos declarados ----------
@@ -90,11 +92,14 @@ class ChequeGestionService
     // ---------- Descartar ----------
 
     /**
-     * El cliente presentó un cheque completamente distinto del declarado.
+     * Borra los datos del cheque para cargar los de otro papel.
      *
-     * Borra la declaración del checkout y deja el cheque esperando los
-     * datos correctos. No cancela el pedido ni toca el plazo: el papel
-     * está en la sucursal, sólo hay que registrarlo bien.
+     *  - EN ESPERA: el cliente presentó un cheque distinto del declarado.
+     *    No toca el plazo: el papel está en la sucursal, sólo hay que
+     *    registrarlo bien.
+     *  - RECHAZADO: el cheque no sirvió y el cliente va a traer otro. El
+     *    pago vuelve a "Pendiente de pago" y corre un plazo nuevo de 48 h
+     *    para entregar el cheque de reemplazo.
      *
      * @param array{motivo: ?string} $datos
      */
@@ -103,9 +108,11 @@ class ChequeGestionService
         return DB::transaction(function () use ($pedido, $pagoId, $datos, $usuario) {
             $cheque = $this->bloquearCheque($pedido, $pagoId);
 
-            if ($cheque->pch_estado !== PagoCheque::EN_ESPERA) {
+            $estabaRechazado = $cheque->pch_estado === PagoCheque::RECHAZADO;
+
+            if (!in_array($cheque->pch_estado, [PagoCheque::EN_ESPERA, PagoCheque::RECHAZADO], true)) {
                 throw ValidationException::withMessages([
-                    'cheque' => 'Sólo se puede descartar un cheque que todavía está en espera.',
+                    'cheque' => 'Sólo se puede descartar un cheque en espera o rechazado.',
                 ]);
             }
 
@@ -123,17 +130,49 @@ class ChequeGestionService
                 'pch_nro'    => null,
                 'pch_fecobr' => null,
                 'pch_estado' => PagoCheque::DESCARTADO,
+                ...($estabaRechazado ? [
+                    'pch_mrpid'  => null,
+                    'pch_motdet' => null,
+                    'pch_frecep' => null,
+                    'pch_usurec' => null,
+                    'pch_fevcto' => PagoCheque::calcularVencimiento(),
+                ] : []),
             ]);
 
+            if ($estabaRechazado) {
+                $this->reabrirPagoParaOtroCheque($pedido, $cheque->pago);
+            }
+
             $this->historial(
-                $pedido,
+                $pedido->refresh(),
                 $usuario,
                 "Cheque del pago {$cheque->pago->ppa_orden} descartado"
+                    . ($estabaRechazado ? ' — el pago vuelve a quedar pendiente' : '')
                     . (blank($datos['motivo'] ?? null) ? '' : " — {$datos['motivo']}"),
             );
 
             return $pedido->refresh();
         });
+    }
+
+    /**
+     * El pago rechazado vuelve a "Pendiente de pago", como recién salido
+     * del checkout. El plazo del pedido se cierra porque el que corre ahora
+     * es el del cheque (pch_fevcto), igual que en el checkout.
+     */
+    private function reabrirPagoParaOtroCheque(Pedido $pedido, PedidoPago $pago): void
+    {
+        $pago->update([
+            'ppa_epaid'   => EstadoPago::porCodigo(EstadoPago::PENDIENTE_PAGO)->epa_id,
+            'ppa_mrpid'   => null,
+            'ppa_observ'  => null,
+            'ppa_montver' => null,
+            'ppa_usuver'  => null,
+            'ppa_fechver' => null,
+        ]);
+
+        $this->estadoPago->recalcular($pedido->refresh());
+        $this->estadoPago->cerrarPlazo($pedido);
     }
 
     // ---------- Confirmar recepción ----------
@@ -200,18 +239,21 @@ class ChequeGestionService
 
     // ---------- Rechazar ----------
     /**
-     * El papel llegó pero no sirve, o nunca llegó dentro del plazo.
+     * El papel no sirve: no llegó, vino mal emitido o rebotó antes de
+     * entregar la mercadería.
      *
-     * A diferencia del comprobante, acá el rechazo es terminal: el cliente
-     * no tiene en «Mis pedidos» ninguna pantalla para declarar otro cheque,
-     * así que dejar el pedido abierto lo condenaría a quedar colgado hasta
-     * que lo barra el vencimiento. Se cancela en el acto y se libera la
-     * reserva, igual que el tercer rechazo de una transferencia. El cliente
-     * puede volver a comprar.
+     * Se puede rechazar un cheque en espera o ya recibido. Si estaba
+     * recibido y su recepción descontó stock, la mercadería vuelve al
+     * depósito (entrada de reversa en el kardex) y el pedido regresa a
+     * "Pendiente": todavía no está pago.
      *
-     * El rechazo del PAGO se delega en PagoVerificacionService para no
-     * duplicar reglas que ya viven ahí (prohibición con factura declarada,
-     * contador de rechazos, recálculo del estado agregado).
+     * El pedido NO se cancela en el acto: el cliente puede traer otro
+     * cheque ([Descartar cheque] limpia los datos y abre un plazo nuevo).
+     * La cancelación queda a cargo de las reglas comunes del pago: el
+     * tercer rechazo (PagoVerificacionService) o el vencimiento del plazo.
+     *
+     * No se puede rechazar un cheque ya acreditado, ni el de un pedido ya
+     * entregado o facturado: eso se corrige con nota de crédito.
      *
      * @param array{motivo_id:int, detalle: ?string} $datos
      */
@@ -220,10 +262,22 @@ class ChequeGestionService
         return DB::transaction(function () use ($pedido, $pagoId, $datos, $usuario) {
             $cheque = $this->bloquearCheque($pedido, $pagoId);
 
-            if ($cheque->fueRecibido()) {
+            if ($cheque->fueAcreditado()) {
                 throw ValidationException::withMessages([
-                    'cheque' => 'Este cheque ya fue recibido. Si rebotó después, corresponde '
-                        . 'anular el cobro, no rechazar la recepción.',
+                    'cheque' => 'Este cheque ya fue acreditado por el banco. Para revertirlo hay que '
+                        . 'anular el cobro y registrar un reembolso.',
+                ]);
+            }
+
+            if (!$cheque->estaPendiente() && $cheque->pch_estado !== PagoCheque::RECIBIDO) {
+                throw ValidationException::withMessages([
+                    'cheque' => "Un cheque en estado \"{$cheque->descripcionEstado()}\" ya no se puede rechazar.",
+                ]);
+            }
+
+            if ($pedido->estadoPedido?->est_codigo === EstadoPedido::ENTREGADO) {
+                throw ValidationException::withMessages([
+                    'cheque' => 'El pedido ya fue entregado: el rechazo del cheque se gestiona con nota de crédito.',
                 ]);
             }
 
@@ -235,6 +289,8 @@ class ChequeGestionService
                 ]);
             }
 
+            $estabaRecibido = $cheque->fueRecibido();
+
             $cheque->update([
                 'pch_estado' => PagoCheque::RECHAZADO,
                 'pch_mrpid'  => $motivo->mrp_id,
@@ -242,31 +298,56 @@ class ChequeGestionService
                 'pch_fevcto' => null,   // el reloj de 48 h deja de correr
             ]);
 
-            $this->verificacion->rechazar($pedido, $pagoId, [
+            // Primero el stock: si el rechazo termina cancelando el pedido
+            // (tercer rechazo), la cancelación exige que la mercadería ya
+            // esté de vuelta en el depósito.
+            if ($estabaRecibido) {
+                $this->deshacerRecepcion($pedido->refresh(), $usuario, $motivo->mrp_descri);
+            }
+
+            $this->verificacion->rechazar($pedido->refresh(), $pagoId, [
                 'motivo_id'        => $motivo->mrp_id,
                 'detalle'          => $datos['detalle'] ?? null,
                 'monto_verificado' => null,
             ], $usuario);
 
-            $pedido->refresh()->load('estadoPedido');
-
-            // Si el contador de rechazos todavía no llegó al tope, el
-            // service anterior dejó el pedido abierto. Para el cheque eso
-            // no aplica: se cancela ahora. El cambio de estado es el que
-            // libera la reserva (PedidoEstadoService::aplicarEfectoDeStock).
-            if ($pedido->estadoPedido?->est_codigo !== EstadoPedido::CANCELADO) {
-                $pedido->update(['ped_vence' => null]);
-
-                $this->estados->cambiar(
-                    $pedido->refresh(),
-                    EstadoPedido::CANCELADO,
-                    $usuario,
-                    "Cheque rechazado — {$motivo->mrp_descri}",
-                );
-            }
-
             return $pedido->refresh();
         });
+    }
+
+    /**
+     * Revierte lo que hizo avanzarSiTodosRecibidos(): devuelve el stock
+     * descontado y saca al pedido de "Listo"/"En preparación". La vuelta a
+     * PENDIENTE no es una transición manual permitida en
+     * PedidoEstadoService, por eso se registra acá, con su historial.
+     */
+    private function deshacerRecepcion(Pedido $pedido, Usuario $usuario, string $motivo): void
+    {
+        $this->stock->revertirDescuento($pedido, $usuario);
+
+        $actual = $pedido->estadoPedido?->est_codigo;
+
+        if (!in_array($actual, [EstadoPedido::LISTO, EstadoPedido::EN_PREPARACION], true)) {
+            return;
+        }
+
+        $destino  = EstadoPedido::porCodigo(EstadoPedido::PENDIENTE_PEDIDO);
+        $anterior = $pedido->ped_estid;
+
+        $pedido->update([
+            'ped_estid'   => $destino->est_id,
+            'ped_vencret' => null,
+        ]);
+
+        PedidoHistorialEstado::create([
+            'peh_pedid'  => $pedido->ped_id,
+            'peh_usuid'  => $usuario->usu_id,
+            'peh_tipo'   => 'PEDIDO',
+            'peh_estant' => $anterior,
+            'peh_estid'  => $destino->est_id,
+            'peh_coment' => "Cheque rechazado — {$motivo}. El stock vuelve al depósito y el pedido queda pendiente de pago",
+            'peh_ip'     => request()->ip(),
+        ]);
     }
 
     // ---------- Reglas internas ----------

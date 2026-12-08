@@ -211,14 +211,22 @@ class VitrinaController extends Controller
             ->get();
 
         $mapa = collect();
+        $hijasPorPadre = null;   // árbol de categorías, se carga una sola vez si hace falta
 
         foreach ($descuentosActivos as $descuento) {
             // discount_type: 1 = productos, 2 = categorias, 3 = marcas (alcance del descuento)
             $productoIds = match ((int) $descuento->discount_type) {
                 1 => $descuento->products->pluck('product_id'),
+                // CP-021c: una campaña por categoría alcanza también a sus
+                // subcategorías (mismo criterio que el filtro del catálogo):
+                // las notebooks se publican en "Notebooks", hija de la raíz.
                 2 => Producto::whereHas(
                     'publicacionWeb',
-                    fn ($q) => $q->whereIn('pub_catid', $descuento->categories->pluck('categorie_id'))
+                    fn ($q) => $q->whereIn('pub_catid', $this->conDescendientes(
+                        $descuento->categories->pluck('categorie_id')->map(fn ($id) => (int) $id)->all(),
+                        $hijasPorPadre ??= Categoria::whereNotNull('cat_idpadr')->get(['cat_id', 'cat_idpadr'])
+                            ->groupBy('cat_idpadr')->map(fn ($g) => $g->pluck('cat_id')->map(fn ($id) => (int) $id)->all()),
+                    ))
                 )->pluck('prd_id'),
                 3 => Producto::whereIn('prd_marid', $descuento->brands->pluck('brand_id'))->pluck('prd_id'),
                 default => collect(),
@@ -988,6 +996,31 @@ class VitrinaController extends Controller
         return response()->json([
             'usara_ia' => $consulta !== '' && $buscador->usaraIA($consulta),
         ]);
+    }
+
+    /**
+     * Las categorías dadas más todas sus descendientes, recorriendo en memoria
+     * el árbol ya cargado (cat_idpadr => [hijas]). Evita una consulta por nodo.
+     *
+     * @param  int[]  $ids
+     * @param  Collection<int, int[]>  $hijasPorPadre
+     * @return int[]
+     */
+    private function conDescendientes(array $ids, Collection $hijasPorPadre): array
+    {
+        $resultado = [];
+        $pendientes = $ids;
+
+        while ($pendientes) {
+            $id = array_pop($pendientes);
+            if (isset($resultado[$id])) {
+                continue;               // protege de ciclos en datos mal cargados
+            }
+            $resultado[$id] = true;
+            array_push($pendientes, ...($hijasPorPadre->get($id) ?? []));
+        }
+
+        return array_keys($resultado);
     }
 
     /** IDs de una categoría raíz + todas sus descendientes (árbol vía cat_idpadr). */
