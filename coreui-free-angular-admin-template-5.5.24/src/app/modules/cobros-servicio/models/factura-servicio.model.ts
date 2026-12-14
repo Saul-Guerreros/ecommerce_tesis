@@ -23,7 +23,8 @@ export interface EleccionFacturacion {
 }
 
 export interface OpcionesFacturacion {
-  titular: { tipo_documento: 'CI'; nrodoc: string; raznom: string; telefono: string | null; correo: string | null };
+  /** documento: tipo real del documento del titular (C.I. o pasaporte). */
+  titular: { tipo_documento: 'CI'; documento?: 'CI' | 'PAS'; nrodoc: string; raznom: string; telefono: string | null; correo: string | null };
   datos_fiscales: DatoFiscalOpcion[];
   actual: EleccionFacturacion | null;
   /** false = ya tiene factura emitida: los datos no se cambian. */

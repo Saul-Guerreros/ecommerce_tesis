@@ -5,6 +5,8 @@ import { MedioRecepcion, TipoDocumentoFacturacion } from './checkout.model';
 export interface FacturacionServicioOpciones {
   titular: {
     tipo_documento: 'CI';
+    /** Tipo real del documento del titular. */
+    documento?: 'CI' | 'PAS';
     nrodoc: string;
     raznom: string;
     nombre: string;

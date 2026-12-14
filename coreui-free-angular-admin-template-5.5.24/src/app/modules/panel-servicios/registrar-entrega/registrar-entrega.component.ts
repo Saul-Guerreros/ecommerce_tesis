@@ -166,11 +166,32 @@ export class RegistrarEntregaComponent implements OnChanges {
     const pendientes = c.pagos.filter((p) => p.estado.codigo === 'PAGO_VERIFICAR').length;
     if (pendientes > 1) return 'Hay varios pagos pendientes: cobralos uno por uno en la sección Pagos.';
     if (this.pendiente && !this.pendiente.puede_cobrar) {
-      return this.pendiente.comprobante && !this.pendiente.comprobante.validado
-        ? 'El comprobante del pago web todavía no fue validado.'
-        : 'La factura todavía no tiene su documento electrónico.';
+      if (this.pendiente.comprobante && !this.pendiente.comprobante.validado) {
+        return 'El comprobante del pago web todavía no fue validado.';
+      }
+      return this.motivoFactura(c.facturas.final);
     }
     return null;
+  }
+
+  /**
+   * La factura no respalda el cobro: dice qué pasó y cuál es el paso
+   * siguiente, para que el cajero no quede sin salida.
+   */
+  private motivoFactura(f: NonNullable<CobroDetalle['facturas']['final']>): string {
+    const fe = f.fe;
+    const salida = f.acciones.anular
+      ? 'En la sección Pagos: anulala, corregí los datos de facturación si hace falta y volvé a emitirla.'
+      : 'Pedile a un usuario con el permiso «Anular facturas de servicios» que la anule; después se vuelve a emitir desde la sección Pagos.';
+
+    if (fe?.estado === 'RECHAZADA' || fe?.sin_validez) {
+      return `La factura ${f.numero} no es válida ante la DNIT${fe.mensaje ? ' (' + fe.mensaje + ')' : ''}. ${salida}`;
+    }
+    if (fe?.estado === 'PENDIENTE' && fe.corregible) {
+      return `No se pudo declarar la factura ${f.numero}${fe.mensaje ? ': ' + fe.mensaje : ''}. ${salida}`;
+    }
+    return `La factura ${f.numero} todavía no tiene su documento electrónico. Esperá a que termine la emisión `
+      + '(en la sección Pagos podés tocar «Actualizar» o «Reintentar»).';
   }
 
   /** Transferencia o giro declarado en el mostrador: la referencia es obligatoria. */

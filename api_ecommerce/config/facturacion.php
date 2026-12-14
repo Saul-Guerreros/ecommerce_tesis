@@ -17,4 +17,9 @@ return [
     // facturas de servicio tecnico; se consulta con GET /actividades (guia, cap. 20).
     // Vacio = la API usa la actividad predeterminada de la empresa.
     'actividad_servicio_id' => env('FACTURACION_ACTIVIDAD_SERVICIO_ID') ?: null,
+
+    // Valor de cliente.tipo con el que la API recibe un PASAPORTE (SIFEN lo
+    // declara con iTipIDRec = 2). Confirmalo en la guía de la API (cap. 6.7):
+    // si usa otro nombre, cambialo con FACTURACION_TIPO_PASAPORTE en el .env.
+    'tipo_pasaporte' => env('FACTURACION_TIPO_PASAPORTE', 'PASAPORTE'),
 ];

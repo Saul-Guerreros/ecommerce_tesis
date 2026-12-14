@@ -35,7 +35,7 @@ class VentaCab extends Model
     protected $fillable = [
         'ven_timid', 'ven_cajid', 'ven_cliid', 'ven_usuid', 'ven_sucid', 'ven_pedid',
         'ven_timbrado', 'ven_timb_inicio', 'ven_timb_venc', 'ven_emp_ruc', 'ven_emp_razon', 'ven_establec', 'ven_puntoexp', 'ven_numero', 'ven_fchaem',
-        'ven_razonsocial', 'ven_ruc', 'ven_ci', 'ven_direccion', 'ven_telefono', 'ven_email',
+        'ven_razonsocial', 'ven_ruc', 'ven_ci', 'ven_tipdoc', 'ven_direccion', 'ven_telefono', 'ven_email',
         'ven_condicion', 'ven_cant_cuotas', 'ven_nrorem',
         'ven_exenta', 'ven_grav5', 'ven_grav10', 'ven_subtotal', 'ven_total',
         'ven_iva5', 'ven_iva10', 'ven_totiva',

@@ -144,19 +144,9 @@ class FacturaPayloadBuilder
                 'nombre'    => $venta->ven_razonsocial,
             ];
         } else {
-            $cedula = preg_replace('/\D/', '', (string) $venta->ven_ci);
-
-            if ($cedula === '') {
-                throw new EmisionFacturaException(
-                    "La factura {$venta->ven_nrodoc} no tiene un número de cédula válido."
-                );
-            }
-
-            $cliente = [
-                'tipo'      => 'CI',
-                'documento' => $cedula,   // sin puntos (guia 6.7)
-                'nombre'    => $venta->ven_razonsocial,
-            ];
+            // Sin puntos (guia 6.7). Un pasaporte viaja con su propio tipo.
+            $cliente = DocumentoAdquirente::paraApi($venta->ven_tipdoc, $venta->ven_ci, "La factura {$venta->ven_nrodoc}")
+                + ['nombre' => $venta->ven_razonsocial];
         }
 
         if ($venta->ven_email && filter_var($venta->ven_email, FILTER_VALIDATE_EMAIL)) {

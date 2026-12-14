@@ -19,6 +19,12 @@ class Cliente extends Model
         'cli_tpcid',
     ];
 
+    // El panel compara cli_estado === 1: siempre entero, sea cual sea el
+    // driver o la versión de PHP (un "1" de texto se mostraría "Inactivo").
+    protected $casts = [
+        'cli_estado' => 'integer',
+    ];
+
     public function persona()
     {
         return $this->belongsTo(Persona::class, 'cli_perid', 'per_id');

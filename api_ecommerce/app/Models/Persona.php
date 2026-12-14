@@ -66,7 +66,9 @@ class Persona extends Model
     // Accesor de conveniencia para nombre completo
     public function getNombreCompletoAttribute(): string
     {
-        return trim("{$this->per_nombr1} {$this->per_nombr2} {$this->per_apell1} {$this->per_apell2}");
+        // Sin segundo nombre o apellido quedarían espacios dobles
+        // ("Juan  Pérez"): se normalizan a uno solo.
+        return trim(preg_replace('/\s+/u', ' ', "{$this->per_nombr1} {$this->per_nombr2} {$this->per_apell1} {$this->per_apell2}"));
     }
 
     public function datosFiscales()

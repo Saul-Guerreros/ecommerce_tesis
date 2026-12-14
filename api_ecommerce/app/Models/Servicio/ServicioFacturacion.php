@@ -17,6 +17,8 @@ class ServicioFacturacion extends Model
 {
     public const TIPO_CI  = 'CI';
     public const TIPO_RUC = 'RUC';
+    /** Pasaporte del titular (cliente de mostrador sin C.I.). */
+    public const TIPO_PAS = 'PAS';
 
     public const RECIBE_CORREO   = 'CORREO';
     public const RECIBE_WHATSAPP = 'WHATSAPP';
@@ -57,6 +59,11 @@ class ServicioFacturacion extends Model
     public function esRuc(): bool
     {
         return $this->sfa_tipdoc === self::TIPO_RUC;
+    }
+
+    public function esPasaporte(): bool
+    {
+        return $this->sfa_tipdoc === self::TIPO_PAS;
     }
 
     public function recibePorCorreo(): bool

@@ -6,6 +6,7 @@ use App\Exceptions\EmisionFacturaException;
 use App\Models\Pedido\EstadoPago;
 use App\Models\Servicio\SolicitudServicio;
 use App\Models\Venta\VentaCab;
+use App\Services\Facturacion\DocumentoAdquirente;
 use App\Services\Facturacion\FacturaPayloadBuilder;
 use App\Services\Ruc\DigitoVerificador;
 
@@ -139,15 +140,9 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
                 'nombre'    => $venta->ven_razonsocial,
             ];
         } else {
-            $cedula = preg_replace('/\D/', '', (string) $venta->ven_ci);
-
-            if ($cedula === '') {
-                throw new EmisionFacturaException(
-                    "La factura {$venta->ven_nrodoc} no tiene un número de cédula válido."
-                );
-            }
-
-            $cliente = ['tipo' => 'CI', 'documento' => $cedula, 'nombre' => $venta->ven_razonsocial];
+            // C.I. o pasaporte: el tipo lo dice ven_tipdoc (snapshot).
+            $cliente = DocumentoAdquirente::paraApi($venta->ven_tipdoc, $venta->ven_ci, "La factura {$venta->ven_nrodoc}")
+                + ['nombre' => $venta->ven_razonsocial];
         }
 
         if ($venta->ven_email && filter_var($venta->ven_email, FILTER_VALIDATE_EMAIL)) {

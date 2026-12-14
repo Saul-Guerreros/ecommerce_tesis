@@ -22,6 +22,10 @@ import { CobrosServicioService } from '../service/cobros-servicio.service';
   templateUrl: './factura-servicio.component.html',
 })
 export class FacturaServicioComponent implements OnDestroy {
+  /** Sin el permiso de anular, el cajero igual necesita saber a quién pedírselo. */
+  readonly sinPermisoAnular = 'Para volver a emitirla, un usuario con el permiso «Anular facturas de servicios» '
+    + 'tiene que anularla primero.';
+
   @Input() solicitudId: number | null = null;
   @Input() tipo: TipoFactura = 'VENTA';
   @Input() factura: FacturaServicio | null = null;

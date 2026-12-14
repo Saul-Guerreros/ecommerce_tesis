@@ -109,7 +109,7 @@ class NotaCreditoPayloadBuilder
      */
     private function validarAdquirente(VentaCab $factura): void
     {
-        $this->cliente($factura->ven_ruc, $factura->ven_ci, $factura->ven_razonsocial, $factura->ven_email);
+        $this->cliente($factura->ven_ruc, $factura->ven_ci, $factura->ven_razonsocial, $factura->ven_email, $factura->ven_tipdoc);
     }
 
     /** Guia 23.5: la fecha de emision tiene que caer dentro de -720 h / +120 h. */
@@ -169,7 +169,8 @@ class NotaCreditoPayloadBuilder
                 $nota->ncv_ruc,
                 $nota->ncv_ci,
                 $nota->ncv_razonsocial,
-                $factura->ven_email
+                $factura->ven_email,
+                $factura->ven_tipdoc,
             ),
             'items'           => $items,
             'enviar_correo'   => $this->enviarCorreo($factura),
@@ -250,7 +251,7 @@ class NotaCreditoPayloadBuilder
     }
 
     /** @return array<string, string> */
-    private function cliente(?string $ruc, ?string $ci, string $nombre, ?string $email): array
+    private function cliente(?string $ruc, ?string $ci, string $nombre, ?string $email, ?string $tipdoc = null): array
     {
         if ($ruc) {
             $cliente = [
@@ -259,15 +260,9 @@ class NotaCreditoPayloadBuilder
                 'nombre'    => $nombre,
             ];
         } else {
-            $cedula = preg_replace('/\D/', '', (string) $ci);
-
-            if ($cedula === '') {
-                throw new EmisionFacturaException(
-                    'La factura no tiene un número de cédula válido para identificar al adquirente.'
-                );
-            }
-
-            $cliente = ['tipo' => 'CI', 'documento' => $cedula, 'nombre' => $nombre];
+            // Mismo documento que la factura: C.I. o pasaporte.
+            $cliente = DocumentoAdquirente::paraApi($tipdoc, $ci, 'La factura')
+                + ['nombre' => $nombre];
         }
 
         if ($email && filter_var($email, FILTER_VALIDATE_EMAIL)) {

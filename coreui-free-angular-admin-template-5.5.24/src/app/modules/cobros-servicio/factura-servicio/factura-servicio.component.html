@@ -72,7 +72,8 @@
   <c-alert color="info" class="py-2 small mt-2 mb-0" *ngIf="f.fe?.aviso">{{ f.fe?.aviso }}</c-alert>
     <c-alert color="danger" class="py-2 small mt-2 mb-0" *ngIf="f.fe?.estado === 'RECHAZADA'">
     Rechazada por la DNIT: {{ f.fe?.mensaje }}
-    <div class="mt-1" *ngIf="f.acciones.anular">Anulala y volvé a emitirla con los datos corregidos.</div>
+    <div class="mt-1" *ngIf="f.acciones.anular">Anulala, corregí los datos de facturación y volvé a emitirla.</div>
+    <div class="mt-1" *ngIf="!f.acciones.anular">{{ sinPermisoAnular }}</div>
   </c-alert>
     <c-alert color="danger" class="py-2 small mt-2 mb-0" *ngIf="f.fe?.estado === 'RETIRADA'">
     Envío retirado en el portal de facturación: no es un documento vigente.
@@ -86,7 +87,11 @@
   </c-alert>
   <c-alert color="danger" class="py-2 small mt-2 mb-0" *ngIf="f.fe?.estado === 'PENDIENTE' && f.fe?.corregible">
     No se pudo declarar: {{ f.fe?.mensaje }}
-    <div class="mt-1">Hay que corregir un dato: {{ f.acciones.anular ? 'anulala y volvé a emitirla.' : 'revisá la configuración y reintentá.' }}</div>
+    <div class="mt-1" *ngIf="f.acciones.anular">
+      Hay que corregir un dato: anulala, revisá los datos de facturación del cliente (documento, nombre, correo)
+      y volvé a emitirla con <strong>Generar factura</strong>. Los medios de pago ya declarados se conservan.
+    </div>
+    <div class="mt-1" *ngIf="!f.acciones.anular">Hay que corregir un dato. {{ sinPermisoAnular }}</div>
   </c-alert>
   <c-alert color="warning" class="py-2 small mt-2 mb-0" *ngIf="f.fe?.estado === 'PENDIENTE' && !f.fe?.corregible && f.fe?.mensaje">
     Declaración en curso: {{ f.fe?.mensaje }}

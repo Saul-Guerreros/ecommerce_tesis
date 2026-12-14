@@ -10,7 +10,7 @@
     <div class="col-md-6">
       <label cLabel>Factura a nombre de <span class="text-danger">*</span></label>
       <select cSelect formControlName="tipo_documento" [class.is-invalid]="campoInvalido('tipo_documento')">
-        <option value="CI">C.I. {{ o.titular.nrodoc }} — {{ o.titular.raznom }}</option>
+        <option value="CI">{{ o.titular.documento === 'PAS' ? 'Pasaporte' : 'C.I.' }} {{ o.titular.nrodoc }} — {{ o.titular.raznom }}</option>
         <option value="RUC">RUC</option>
       </select>
       <div class="text-danger small" *ngIf="campoInvalido('tipo_documento')">{{ error('tipo_documento') }}</div>

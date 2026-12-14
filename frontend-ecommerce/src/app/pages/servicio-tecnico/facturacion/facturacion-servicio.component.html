@@ -29,7 +29,7 @@
     <!-- C.I. del titular -->
     <div *ngIf="tipoDocumento === 'CI'" class="uk-grid-small uk-child-width-1-2@s uk-margin-small-top" uk-grid>
       <div>
-        <label class="uk-form-label">Número de C.I.</label>
+        <label class="uk-form-label">{{ opciones.titular.documento === 'PAS' ? 'Número de pasaporte' : 'Número de C.I.' }}</label>
         <input class="uk-input" [value]="opciones.titular.nrodoc || 'No registrada'" readonly>
       </div>
       <div>

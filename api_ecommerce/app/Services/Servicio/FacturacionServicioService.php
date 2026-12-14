@@ -3,6 +3,7 @@
 namespace App\Services\Servicio;
 
 use App\Exceptions\EmisionFacturaException;
+use App\Services\Facturacion\DocumentoAdquirente;
 use App\Models\Persona;
 use App\Models\Servicio\ServicioFacturacion;
 use App\Models\Servicio\SolicitudServicio;
@@ -47,21 +48,25 @@ class FacturacionServicioService
 
         return [
             'titular' => [
+                // "CI" en el formulario = factura con el documento del titular.
                 'tipo_documento' => ServicioFacturacion::TIPO_CI,
-                'nrodoc'         => $this->cedula($persona),
+                // Qué documento es: C.I. o pasaporte (cliente extranjero de mostrador).
+                'documento'      => $this->esPasaporte($persona) ? ServicioFacturacion::TIPO_PAS : ServicioFacturacion::TIPO_CI,
+                'nrodoc'         => $this->documentoTitular($persona),
                 'raznom'         => $this->nombre($persona),
                 // Por separado: el modal "Agregar RUC" de la tienda los usa tal cual.
                 'nombre'         => $persona->per_nombr1,
                 'apellido'       => $persona->per_apell1,
                 'telefono'       => $this->telefonoDe($persona),
-                'correo'         => $persona->usuario?->usu_login,
+                'correo'         => $this->correoDe($persona),
             ],
             'datos_fiscales' => $persona->datosFiscales()
                 ->orderByDesc('dfi_principal')
                 ->orderByDesc('dfi_id')
                 ->get(['dfi_id', 'dfi_alias', 'dfi_numero', 'dfi_razon', 'dfi_telefono', 'dfi_correo', 'dfi_principal']),
             'actual'   => $actual ? [
-                'tipo_documento' => $actual->sfa_tipdoc,
+                // Un pasaporte guardado se muestra como la opción del titular.
+                'tipo_documento' => $actual->esPasaporte() ? ServicioFacturacion::TIPO_CI : $actual->sfa_tipdoc,
                 'dfi_id'         => $actual->sfa_dfiid,
                 'nrodoc'         => $actual->sfa_nrodoc,
                 'raznom'         => $actual->sfa_raznom,
@@ -136,7 +141,7 @@ class FacturacionServicioService
         if (!$fac) {
             $persona = $this->persona($s);
 
-            if ($this->cedula($persona) === '') {
+            if ($this->documentoTitular($persona) === '') {
                 throw new EmisionFacturaException(
                     "El cliente de la solicitud {$s->sse_numero} no tiene cédula ni datos fiscales: no se puede emitir la factura."
                 );
@@ -149,6 +154,9 @@ class FacturacionServicioService
             'ven_razonsocial' => mb_substr($fac->sfa_raznom, 0, 150),
             'ven_ruc'         => $fac->esRuc() ? $fac->sfa_nrodoc : null,
             'ven_ci'          => $fac->esRuc() ? null : $fac->sfa_nrodoc,
+            // Qué documento es ven_ci: la API declara distinto un pasaporte.
+            'ven_tipdoc'      => $fac->esRuc() ? null
+                : ($fac->esPasaporte() ? DocumentoAdquirente::PAS : DocumentoAdquirente::CI),
             // Informativo: la API no declara la dirección sin códigos DNIT (guía 6.4).
             'ven_direccion'   => null,
             'ven_telefono'    => $fac->sfa_telef ? mb_substr($fac->sfa_telef, 0, 30) : null,
@@ -158,24 +166,39 @@ class FacturacionServicioService
 
     // ---------- Armado según el tipo ----------
 
-    /** @return array<string, mixed> */
+    /**
+     * Factura a nombre del titular con SU documento: C.I. o, para un
+     * cliente de mostrador extranjero, pasaporte. El formulario sigue
+     * mandando tipo_documento = CI ("documento del titular").
+     *
+     * @return array<string, mixed>
+     */
     private function datosCi(Persona $persona): array
     {
-        $cedula = $this->cedula($persona);
+        $documento = $this->documentoTitular($persona);
 
-        if ($cedula === '') {
+        if ($documento === '') {
             throw ValidationException::withMessages([
                 'tipo_documento' => 'El cliente no tiene cédula cargada: complétela o facture con RUC.',
             ]);
         }
 
+        $pasaporte = $this->esPasaporte($persona);
+
+        if ($pasaporte && (strlen($documento) < 4 || strlen($documento) > 15)) {
+            throw ValidationException::withMessages([
+                'tipo_documento' => 'El pasaporte del cliente debe tener entre 4 y 15 letras o números para facturar. '
+                    . 'Corregí el documento del cliente o facturá con RUC.',
+            ]);
+        }
+
         return [
-            'sfa_tipdoc' => ServicioFacturacion::TIPO_CI,
+            'sfa_tipdoc' => $pasaporte ? ServicioFacturacion::TIPO_PAS : ServicioFacturacion::TIPO_CI,
             'sfa_dfiid'  => null,
-            'sfa_nrodoc' => $cedula,
+            'sfa_nrodoc' => $documento,
             'sfa_raznom' => $this->nombre($persona),
             'sfa_telef'  => $this->telefonoDe($persona),
-            'sfa_correo' => $persona->usuario?->usu_login,
+            'sfa_correo' => $this->correoDe($persona),
         ];
     }
 
@@ -268,7 +291,7 @@ class FacturacionServicioService
 
     private function persona(SolicitudServicio $s): Persona
     {
-        $s->loadMissing(['cliente.persona.usuario', 'cliente.persona.contactos', 'facturacion']);
+        $s->loadMissing(['cliente.persona.usuario', 'cliente.persona.contactos', 'cliente.persona.tipoDocumento', 'facturacion']);
 
         $persona = $s->cliente?->persona;
 
@@ -285,6 +308,34 @@ class FacturacionServicioService
     private function cedula(Persona $persona): string
     {
         return preg_replace('/\D/', '', (string) $persona->per_cedula);
+    }
+
+    private function esPasaporte(Persona $persona): bool
+    {
+        $persona->loadMissing('tipoDocumento');
+
+        return $persona->tipoDocumento?->tpd_codigo === 'PAS';
+    }
+
+    /** C.I. sólo dígitos; pasaporte alfanumérico en mayúsculas. */
+    private function documentoTitular(Persona $persona): string
+    {
+        return $this->esPasaporte($persona)
+            ? DocumentoAdquirente::normalizarPasaporte((string) $persona->per_cedula)
+            : $this->cedula($persona);
+    }
+
+    /**
+     * Correo para la factura: el de la cuenta web y, si el cliente no tiene
+     * cuenta (alta rápida de mostrador), el que se cargó como contacto.
+     */
+    private function correoDe(Persona $persona): ?string
+    {
+        return $persona->usuario?->usu_login
+            ?? $persona->contactos
+                ->where('con_tipo', 'EMAIL')
+                ->where('con_estado', 1)
+                ->first()?->con_valor;
     }
 
     private function nombre(Persona $persona): string
