@@ -39,7 +39,7 @@ class FacturacionServicioService
     // ---------- Consulta (para armar la tarjeta CI / RUC en el front) ----------
 
     /**
-     * @return array{titular: array, datos_fiscales: \Illuminate\Support\Collection, actual: ?array, editable: bool}
+	 * @return array{titular: array, datos_fiscales: \Illuminate\Support\Collection, actual: ?array, editable: bool, mostrador: bool}
      */
     public function opciones(SolicitudServicio $s): array
     {
@@ -74,7 +74,9 @@ class FacturacionServicioService
                 'correo'         => $actual->sfa_correo,
                 'recibe'         => $actual->sfa_recibe,
             ] : null,
-            'editable' => $this->editable($s),
+            'editable'  => $this->editable($s),
+            // Mostrador: la factura se entrega por WhatsApp y el correo no se exige.
+            'mostrador' => $s->esMostrador(),
         ];
     }
 

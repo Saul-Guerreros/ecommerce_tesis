@@ -95,7 +95,7 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
             // Servicio financiado: la factura declara el plan de cuotas (guía 6.6).
             'condicion'        => $venta->esACredito() ? 'credito' : 'contado',
             'tipo_transaccion' => $this->tipoTransaccionServicio($venta),
-            'cliente'          => $this->clienteServicio($venta),
+			'cliente'          => $this->clienteServicio($venta, $solicitud),
         ];
 
         if ($venta->ven_antvenid !== null) {
@@ -130,8 +130,18 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
         return $sede;
     }
 
-    /** @return array<string, string> */
-    private function clienteServicio(VentaCab $venta): array
+       /**
+     * Receptor de la factura electrónica.
+     *
+     * El correo es OPCIONAL para SIFEN. En servicios de mostrador no se declara:
+     * los clientes de alta rápida suelen tener correos que el XML de SIFEN no
+     * acepta (por ejemplo, con "+") y la factura quedaba rechazada como
+     * "comprobante_invalido". El envío por correo lo sigue haciendo el sistema
+     * con ven_email (FacturaCorreoService), aparte de SIFEN.
+     *
+     * @return array<string, string>
+     */
+    private function clienteServicio(VentaCab $venta, SolicitudServicio $solicitud): array
     {
         if ($venta->ven_ruc) {
             $cliente = [
@@ -145,11 +155,25 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
                 + ['nombre' => $venta->ven_razonsocial];
         }
 
-        if ($venta->ven_email && filter_var($venta->ven_email, FILTER_VALIDATE_EMAIL)) {
+        if (!$solicitud->esMostrador() && $this->correoValidoSifen($venta->ven_email)) {
             $cliente['email'] = $venta->ven_email;
         }
 
         return $cliente;
+    }
+
+    /**
+     * Correo con el formato que acepta SIFEN: letras, números, punto, guion y
+     * guion bajo antes de la @. Un correo que no cumpla se omite (el campo es
+     * opcional) en lugar de hacer rechazar la factura.
+     */
+    private function correoValidoSifen(?string $correo): bool
+    {
+        $correo = trim((string) $correo);
+
+        return $correo !== ''
+            && filter_var($correo, FILTER_VALIDATE_EMAIL) !== false
+            && preg_match('/^[A-Za-z0-9._-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/', $correo) === 1;
     }
 
     private function rucServicio(string $ruc, VentaCab $venta): string

@@ -29,6 +29,8 @@ export interface OpcionesFacturacion {
   actual: EleccionFacturacion | null;
   /** false = ya tiene factura emitida: los datos no se cambian. */
   editable: boolean;
+  /** true = solicitud registrada en el mostrador: se propone WhatsApp y el correo es opcional. */
+  mostrador?: boolean;
 }
 
 /** PUT .../facturacion: lo que viaja al backend. */

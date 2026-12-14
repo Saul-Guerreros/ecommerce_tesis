@@ -83,7 +83,7 @@ export class DatosFacturacionServicioComponent implements OnChanges {
       raznom: a && !a.dfi_id && a.tipo_documento === 'RUC' ? a.raznom : '',
       telefono: a?.telefono ?? o.titular.telefono ?? '',
       correo: a?.correo ?? o.titular.correo ?? '',
-      recibe: a?.recibe ?? (o.titular.correo ? 'CORREO' : 'WHATSAPP'),
+	  recibe: a?.recibe ?? (o.mostrador || !o.titular.correo ? 'WHATSAPP' : 'CORREO'),
     }, { emitEvent: false });
 
     if (!o.editable) this.form.disable({ emitEvent: false });
