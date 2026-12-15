@@ -56,7 +56,7 @@ class FacturaServicioConsultaService
             'estado'       => $venta->ven_estado === VentaCab::ESTADO_COBRADA ? 'COBRADA' : 'EMITIDA',
             'cobrado'      => $venta->totalCobrado(),
             'estado_detalle' => $venta->estadoDetalle(),
-            'por_devolver'   => $venta->dineroPorDevolver(),
+			'por_devolver'   => $venta->dineroADevolverAlCliente(),
             'anticipo'     => $this->datosAnticipo($venta),
             'razon_social' => $venta->ven_razonsocial,
             'documento'    => $venta->ven_ruc ?? $venta->ven_ci,

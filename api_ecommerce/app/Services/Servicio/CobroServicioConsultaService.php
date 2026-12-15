@@ -282,8 +282,8 @@ class CobroServicioConsultaService
 
         return [
             'disponible'      => $disponible,
-            'por_devolver'    => round(($anticipo?->dineroPorDevolver() ?? 0) + ($final?->dineroPorDevolver() ?? 0), 2),
-            'puede_acreditar' => $anticipo !== null && $permisos['nota_credito'] && $disponible > 0.01
+            'por_devolver'    => round(($anticipo?->dineroAnticipoADevolver() ?? 0) + ($final?->dineroPorDevolver() ?? 0), 2),
+			'puede_acreditar' => $anticipo !== null && $permisos['nota_credito'] && $disponible > 0.01
                 && (!$electronica || (bool) $anticipo->fe?->estaEnviado()),
 
             'liberacion'      => $aplica ? [

@@ -335,6 +335,29 @@ class VentaCab extends Model
 
         return max(0.0, round($this->totalCobrado() - $deuda - $this->totalDevuelto(), 2));
     }
+	
+	    /**
+     * Dinero del anticipo que de verdad hay que DEVOLVER al cliente: solo lo
+     * acreditado con nota de crédito y todavía no devuelto. Mientras el
+     * servicio sigue en curso el anticipo está "a cuenta", no por devolver.
+     * (dineroAnticipoPorDevolver() se mantiene: es el bloqueo de entrega.)
+     */
+    public function dineroAnticipoADevolver(): float
+    {
+        if (!$this->esAnticipo()) {
+            return 0.0;
+        }
+
+        $acreditadoSinDevolver = $this->totalAcreditado() - $this->totalDevuelto();
+
+        return max(0.0, round(min($this->dineroAnticipoPorDevolver(), $acreditadoSinDevolver), 2));
+    }
+
+    /** Lo que el panel muestra como "Por devolver". */
+    public function dineroADevolverAlCliente(): float
+    {
+        return $this->esAnticipo() ? $this->dineroAnticipoADevolver() : $this->dineroPorDevolver();
+    }
 
         // ---------- Estado detallado (calculado) ----------
 

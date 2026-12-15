@@ -462,17 +462,21 @@ class FacturaServicioService
 
     /**
      * Aplica el anticipo POR ÍTEM (guía 29, condicion 2): solo líneas de la
-     * MISMA tasa que el anticipo (no se trasladan importes entre tasas),
-     * primero las de cantidad 1 (sin decimales por unidad). Lo que no
-     * alcanza a aplicarse queda disponible para devolverlo con NC.
+     * MISMA tasa que el anticipo, primero las de cantidad 1.
+     *
+     * El guaraní no tiene decimales: si el anticipo no se divide exacto entre
+     * las unidades de una línea, la línea se PARTE en dos (n-r unidades con
+     * "base" y r unidades con "base + 1"). Así cantidad × (precio − anticipo)
+     * da un entero y el total que recalcula la API coincide con las cuotas y
+     * los pagos. Ej.: 100.000 sobre 3 u. → 2 × 33.333 + 1 × 33.334.
      *
      * @return array{0: array<int, array<string, mixed>>, 1: float}
      */
     private function aplicarAnticipo(array $lineas, VentaCab $anticipo): array
     {
-        $tasa      = (float) ($anticipo->detalle->first()?->vnd_tasa ?? self::TASA_SERVICIO);
-        $restante  = $anticipo->disponibleAnticipo();
-        $aplicado  = 0.0;
+        $tasa     = (float) ($anticipo->detalle->first()?->vnd_tasa ?? self::TASA_SERVICIO);
+        $restante = $anticipo->disponibleAnticipo();
+        $aplicado = 0.0;
 
         $orden = array_keys(array_filter($lineas, fn ($l) => (float) $l['vnd_tasa'] == $tasa));
 
@@ -483,6 +487,9 @@ class FacturaServicioService
             return [$ua, $lineas[$a]['vnd_nroitem']] <=> [$ub, $lineas[$b]['vnd_nroitem']];
         });
 
+        /** @var array<int, array<int, array>> $partes  índice original => líneas resultantes */
+        $partes = [];
+
         foreach ($orden as $i) {
             if ($restante <= 0.009) {
                 break;
@@ -490,20 +497,30 @@ class FacturaServicioService
 
             $cantidad = (float) $lineas[$i]['vnd_cantidad'];
             $precio   = (float) $lineas[$i]['vnd_precio'];
+            $aplicar  = min($restante, round($cantidad * $precio, 2));
 
-            $aplicar = min($restante, round($cantidad * $precio, 2));
-            $unidad  = min(round($aplicar / $cantidad, 4), $precio);
-            $real    = round($unidad * $cantidad, 2);
+            if ($this->esCantidadEntera($cantidad)) {
+                $n     = (int) round($cantidad);
+                $total = (int) floor($aplicar + 0.000001);   // Gs. enteros
+                $base  = intdiv($total, $n);
+                $resto = $total - $base * $n;                 // unidades que llevan 1 Gs. más
 
-            if ($real <= 0) {
-                continue;
+                $partes[$i] = array_values(array_filter([
+                    $this->porcionConAnticipo($lineas[$i], $n - $resto, (float) $base),
+                    $resto > 0 ? $this->porcionConAnticipo($lineas[$i], $resto, (float) ($base + 1)) : null,
+                ]));
+                $real = (float) $total;
+            } else {
+                // Cantidad fraccionaria (p. ej. metros de cable): criterio anterior.
+                $unidad     = min(round($aplicar / $cantidad, 4), $precio);
+                $real       = round($unidad * $cantidad, 2);
+                $partes[$i] = [$this->porcionConAnticipo($lineas[$i], $cantidad, $unidad)];
             }
 
-            $neto = round($cantidad * ($precio - $unidad), 2);
-
-            $lineas[$i]['vnd_anticipo']   = $unidad;
-            $lineas[$i]['vnd_valorventa'] = $neto;
-            $lineas[$i]['vnd_iva']        = $this->ivaPorDentro($neto, (float) $lineas[$i]['vnd_tasa']);
+            if ($real <= 0) {
+                unset($partes[$i]);
+                continue;
+            }
 
             $aplicado += $real;
             $restante  = round($restante - $real, 2);
@@ -515,7 +532,40 @@ class FacturaServicioService
             ]);
         }
 
-        return [$lineas, round($aplicado, 2)];
+        // Rearma el detalle en el orden original y renumera los ítems.
+        $salida = [];
+        $item   = 0;
+
+        foreach ($lineas as $i => $linea) {
+            foreach ($partes[$i] ?? [$linea] as $parte) {
+                $parte['vnd_nroitem'] = ++$item;
+                $salida[] = $parte;
+            }
+        }
+
+        return [$salida, round($aplicado, 2)];
+    }
+
+    private function esCantidadEntera(float $cantidad): bool
+    {
+        return $cantidad >= 1 && abs($cantidad - round($cantidad)) < 0.0001;
+    }
+
+    /** Copia de la línea con otra cantidad y su anticipo por unidad. */
+    private function porcionConAnticipo(array $linea, float $cantidad, float $unidad): ?array
+    {
+        if ($cantidad <= 0) {
+            return null;
+        }
+
+        $neto = round($cantidad * ((float) $linea['vnd_precio'] - $unidad), 2);
+
+        $linea['vnd_cantidad']   = $cantidad;
+        $linea['vnd_anticipo']   = $unidad;
+        $linea['vnd_valorventa'] = $neto;
+        $linea['vnd_iva']        = $this->ivaPorDentro($neto, (float) $linea['vnd_tasa']);
+
+        return $linea;
     }
 
     private function lineaAnticipo(SolicitudServicio $s, float $monto): array
