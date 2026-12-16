@@ -265,8 +265,10 @@ class NotaCreditoPayloadBuilder
                 + ['nombre' => $nombre];
         }
 
-        if ($email && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $cliente['email'] = $email;
+        // Mismo criterio que la factura: un correo fuera del formato SIFEN
+        // (p. ej. con "+") se omite; enviarlo hace rechazar la NC.
+        if (CorreoSifen::valido($email)) {
+            $cliente['email'] = trim((string) $email);
         }
 
         return $cliente;

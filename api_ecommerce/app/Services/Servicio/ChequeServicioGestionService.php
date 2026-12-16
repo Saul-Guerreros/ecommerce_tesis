@@ -138,6 +138,7 @@ class ChequeServicioGestionService
             [$s, $cheque] = $this->bloquear($s, $pagoId);
 
             $this->validarRechazable($cheque);
+            $rebotado = $cheque->fueRecibido();
 
             $motivo = MotivoRechazoPago::activos()->findOrFail($datos['motivo_id']);
 
@@ -150,16 +151,33 @@ class ChequeServicioGestionService
             }
 
             $this->cerrarSinCobro($s, $cheque, PagoCheque::RECHAZADO, $motivo, $datos['detalle'] ?? null, $usuario->usu_id);
+
+            if ($rebotado) {
+                $this->historial($s, $usuario->usu_id,
+                    "Cheque N° {$cheque->sch_nro} ({$cheque->sch_banco}) rebotado después de recibido: "
+                    . 'devolver el papel al cliente. El saldo vuelve a quedar sin medio de pago.');
+            }
         });
     }
 
     private function validarRechazable(ServicioCheque $cheque): void
     {
+        // Recibido pero no cobrado (el banco no lo pagó): se puede rechazar.
+        // El pago vuelve a RECHAZADO y el saldo se reabre para otro medio.
         if ($cheque->fueRecibido()) {
-            throw ValidationException::withMessages([
-                'cheque' => 'Este cheque ya fue recibido. Si rebotó después, corresponde '
-                    . 'anular el cobro o emitir una nota de crédito, no rechazar la recepción.',
-            ]);
+            if ($cheque->fueAcreditado()) {
+                throw ValidationException::withMessages([
+                    'cheque' => 'Este cheque ya se cobró (acreditado). Si rebotó después, primero anulá el cobro.',
+                ]);
+            }
+
+            if ($cheque->pago?->estadoPago?->epa_codigo !== EstadoPago::PAGO_VERIFICAR) {
+                throw ValidationException::withMessages([
+                    'cheque' => 'El pago de este cheque ya no está pendiente: no se puede rechazar.',
+                ]);
+            }
+
+            return;
         }
 
         if (!$cheque->estaPendiente()) {

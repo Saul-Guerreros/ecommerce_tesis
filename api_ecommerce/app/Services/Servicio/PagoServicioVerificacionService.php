@@ -118,6 +118,7 @@ class PagoServicioVerificacionService
 
                 $factura = $this->facturaDelPago($s, $pago);
                 $this->exigirDocumento($factura);
+                $this->validarSaldoFactura($factura, $pago);
 
                 // Mostrador: el cajero puede adjuntar el comprobante que tiene a la vista.
                 $ruta = !$pago->comprobante
@@ -247,6 +248,32 @@ class PagoServicioVerificacionService
      * PENDIENTE sin archivos no alcanza). Sin facturación electrónica activa
      * no hay documento que esperar.
      */
+    /**
+     * El pago no puede cubrir más de lo que la factura todavía adeuda:
+     * total − notas de crédito vigentes − cobros activos. Sin esto, una
+     * factura acreditada por completo con NC se seguía cobrando.
+     */
+    private function validarSaldoFactura(VentaCab $factura, ServicioPago $pago): void
+    {
+        $saldo = max(0.0, $factura->saldo());
+        $monto = (float) $pago->spa_monto;
+
+        if ($monto <= $saldo + 0.01) {
+            return;
+        }
+
+        $acreditado = $factura->totalAcreditado();
+
+        throw ValidationException::withMessages([
+            'cobro' => "La factura {$factura->ven_nrodoc} solo admite cobrar Gs. {$this->gs($saldo)}"
+                . ($acreditado > 0 ? " (tiene Gs. {$this->gs($acreditado)} acreditados con nota de crédito)" : '')
+                . " y este pago es de Gs. {$this->gs($monto)}. "
+                . ($saldo <= 0.01
+                    ? 'Si la nota de crédito cubrió todo, generá la factura nueva y cobrá contra ella.'
+                    : 'Rechazá el pago y declará el medio por el saldo correcto.'),
+        ]);
+    }
+
     private function exigirDocumento(VentaCab $factura): void
     {
         if (!config('facturacion.activa')) {

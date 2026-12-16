@@ -30,6 +30,8 @@
               (click)="abrirGenerar('anticipo-web')">Generar factura de anticipo</button>
       <button cButton size="sm" color="primary" class="me-2 text-white" *ngIf="d.acciones.generar_factura"
               (click)="abrirGenerar('final')">Generar factura</button>
+      <button cButton size="sm" color="warning" class="me-2" *ngIf="d.acciones.declarar_saldo"
+              (click)="abrirGenerar('saldo')">Declarar medios del saldo</button>
     </div>
   </div>
 
@@ -118,7 +120,7 @@
   <ng-container *ngIf="d.anuladas.length > 0">
     <hr />
     <button cButton size="sm" color="link" class="p-0 text-decoration-none" (click)="verAnuladas = !verAnuladas">
-      {{ verAnuladas ? '▾' : '▸' }} Facturas anuladas ({{ d.anuladas.length }})
+      {{ verAnuladas ? '▾' : '▸' }} Facturas anuladas o sin efecto ({{ d.anuladas.length }})
     </button>
     <div class="table-responsive mt-2" *ngIf="verAnuladas">
       <table cTable small striped class="mb-0">

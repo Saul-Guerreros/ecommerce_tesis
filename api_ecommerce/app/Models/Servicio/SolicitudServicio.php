@@ -190,9 +190,30 @@ class SolicitudServicio extends Model
         /** Factura FINAL vigente (ven_tipo VENTA). */
     public function factura(): HasOne
     {
+        // Una final acreditada por completo con NC y sin cobros queda "sin
+        // efecto": el servicio la trata como inexistente y se refactura.
         return $this->hasOne(VentaCab::class, 'ven_sseid', 'sse_id')
             ->where('ven_tipo', VentaCab::TIPO_VENTA)
-            ->where('ven_estado', '<>', VentaCab::ESTADO_ANULADA);
+            ->where('ven_estado', '<>', VentaCab::ESTADO_ANULADA)
+            ->conEfecto();
+    }
+
+    /**
+     * Todas las finales no anuladas, la más reciente primero: la vigente y
+     * las que quedaron sin efecto por NC (para NC, devoluciones y trazabilidad).
+     */
+    public function facturasFinales(): HasMany
+    {
+        return $this->hasMany(VentaCab::class, 'ven_sseid', 'sse_id')
+            ->where('ven_tipo', VentaCab::TIPO_VENTA)
+            ->where('ven_estado', '<>', VentaCab::ESTADO_ANULADA)
+            ->orderByDesc('ven_id');
+    }
+
+    /** Última final todavía sin reemplazar (con o sin efecto). */
+    public function ultimaFinal(): ?VentaCab
+    {
+        return $this->facturasFinales()->whereNull('ven_fecree')->first();
     }
 
     /** Factura de ANTICIPO vigente (tipo_transaccion 9). Como máximo una. */

@@ -129,6 +129,9 @@ class CobroServicioConsultaService
             'gestiona'           => $permisos['cobrar'] || $permisos['verificar'],
             'cajero'             => $permisos['cobrar'] && $enSucursal,
             'anular_cobro'       => $permisos['cobrar'] && $s->codigoServicio() !== EstadoServicio::ENTREGADA,
+            // Lo que cada factura todavía admite cobrar (total − NC − cobrado).
+            'saldo_anticipo'     => $s->facturaAnticipo()->first()?->saldo(),
+            'saldo_final'        => $s->factura()->first()?->saldo(),
         ];
 
         return [
@@ -190,6 +193,11 @@ class CobroServicioConsultaService
             'saldo_por_declarar'=> $resumen['saldo'],
             'declarar_medios'   => $cajero,
 
+            // Factura final ya emitida y saldo reabierto (p. ej. cheque
+            // rebotado): el cajero declara los medios nuevos sin refacturar.
+            'declarar_saldo'    => $cajero && $codigo === EstadoServicio::LISTA && $final !== null
+                && $credito === null && $resumen['saldo'] > 0 && $this->estadoPago->admitePagos($s),
+
             'cobrar_entregar'   => $cajero && $codigo === EstadoServicio::LISTA && $credito === null,
             'cheque_habilitado' => $this->politicaCheque->admite($s),
             'cheque_motivo'     => $this->politicaCheque->motivo($s),
@@ -229,9 +237,14 @@ class CobroServicioConsultaService
         ];
 
         $anticipo = $s->facturaAnticipo()->with($relaciones)->first();
-        $final    = $s->factura()->with($relaciones)->first();
 
-        if (!$anticipo && (!$final || $final->notasCredito->isEmpty())) {
+        // Todas las finales: la vigente y las que quedaron sin efecto por NC
+        // (sus NC y devoluciones se siguen mostrando). $final = la última sin
+        // reemplazar, aunque esté acreditada por completo (liberación manual).
+        $finales  = $s->facturasFinales()->with($relaciones)->get();
+        $final    = $finales->first(fn (VentaCab $v) => !$v->fueReemplazada());
+
+        if (!$anticipo && $finales->every(fn (VentaCab $v) => $v->notasCredito->isEmpty())) {
             return null;
         }
 
@@ -277,12 +290,13 @@ class CobroServicioConsultaService
 
         $notas = collect()
             ->concat(($anticipo?->notasCredito ?? collect())->map(fn ($n) => $mapear($n, 'ANTICIPO')))
-            ->concat(($final?->notasCredito ?? collect())->map(fn ($n) => $mapear($n, 'FINAL')))
+            ->concat($finales->flatMap(fn (VentaCab $v) => $v->notasCredito->map(fn ($n) => $mapear($n, 'FINAL'))))
             ->values()->all();
 
         return [
             'disponible'      => $disponible,
-            'por_devolver'    => round(($anticipo?->dineroAnticipoADevolver() ?? 0) + ($final?->dineroPorDevolver() ?? 0), 2),
+            'por_devolver'    => round(($anticipo?->dineroAnticipoADevolver() ?? 0)
+                + $finales->sum(fn (VentaCab $v) => $v->dineroPorDevolver()), 2),
 			'puede_acreditar' => $anticipo !== null && $permisos['nota_credito'] && $disponible > 0.01
                 && (!$electronica || (bool) $anticipo->fe?->estaEnviado()),
 

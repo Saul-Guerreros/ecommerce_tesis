@@ -83,7 +83,9 @@ class EntregaServicioService
             ];
         }
 
-        $porDevolverFinal = $s->factura()->first()?->dineroPorDevolver() ?? 0.0;
+        // Todas las finales (también las que quedaron sin efecto por NC).
+        $porDevolverFinal = round((float) $s->facturasFinales()->get()
+            ->sum(fn ($f) => $f->dineroPorDevolver()), 2);
 
         if ($porDevolverFinal > 0.01) {
             return [

@@ -149,15 +149,10 @@ class FacturaPayloadBuilder
                 + ['nombre' => $venta->ven_razonsocial];
         }
 
-        if ($venta->ven_email && filter_var($venta->ven_email, FILTER_VALIDATE_EMAIL)) {
-            $cliente['email'] = $venta->ven_email;
-        }
-		$correo = trim((string) $venta->ven_email);
-
-        if ($correo !== ''
-            && filter_var($correo, FILTER_VALIDATE_EMAIL) !== false
-            && preg_match('/^[A-Za-z0-9._-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/', $correo) === 1) {
-            $cliente['email'] = $correo;
+        // Una sola asignación: antes la primera (solo filter_var) dejaba pasar
+        // correos con "+" que el SIFEN rechaza.
+        if (CorreoSifen::valido($venta->ven_email)) {
+            $cliente['email'] = trim((string) $venta->ven_email);
         }
 
         return $cliente;

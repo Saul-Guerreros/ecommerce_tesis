@@ -267,6 +267,43 @@ class FacturaServicioConsultaService
     /** Facturas anuladas de la solicitud, para trazabilidad en el panel. */
     public function anuladas(SolicitudServicio $s): array
     {
+        return $this->anuladasPropias($s)->concat($this->sinEfecto($s))->values()->all();
+    }
+
+    /**
+     * Finales que quedaron sin efecto por una NC por su total (reemplazadas
+     * o esperando la factura nueva). No están anuladas: se acreditaron.
+     */
+    private function sinEfecto(SolicitudServicio $s): \Illuminate\Support\Collection
+    {
+        return $s->facturasFinales()
+            ->with(['fe', 'notasCredito', 'reemplazadaPor'])
+            ->get()
+            ->filter(fn (VentaCab $v) => $v->fueReemplazada() || $v->sinEfectoPorNotaCredito())
+            ->map(function (VentaCab $v) {
+                $notas = $v->notasCredito->filter(fn ($n) => !$n->anulada());
+
+                return [
+                    'ven_id'     => $v->ven_id,
+                    'tipo'       => $v->ven_tipo,
+                    'numero'     => $v->ven_nrodoc,
+                    'fecha'      => $v->ven_creado?->format('d/m/Y H:i'),
+                    'total'      => (float) $v->ven_total,
+                    'anulada'    => $v->ven_fecree?->format('d/m/Y H:i'),
+                    'motivo'     => 'Sin efecto: acreditada con NC ' . $notas->pluck('ncv_nrodoc')->implode(', ')
+                        . ($v->reemplazadaPor ? " — reemplazada por {$v->reemplazadaPor->ven_nrodoc}" : ' — falta generar la factura nueva'),
+                    'por'        => null,
+                    'sin_efecto' => true,
+                    'fe'         => $v->fe ? [
+                        'estado'  => self::ESTADOS_FE[$v->fe->vfe_estado] ?? 'PENDIENTE',
+                        'mensaje' => $v->fe->vfe_mensaje,
+                    ] : null,
+                ];
+            });
+    }
+
+    private function anuladasPropias(SolicitudServicio $s): \Illuminate\Support\Collection
+    {
         return $s->facturasAnuladas()
             ->with(['fe', 'anuladaPor.persona:per_id,per_nombr1,per_apell1'])
             ->get()
@@ -284,7 +321,6 @@ class FacturaServicioConsultaService
                     'estado'  => self::ESTADOS_FE[$v->fe->vfe_estado] ?? 'PENDIENTE',
                     'mensaje' => $v->fe->vfe_mensaje,
                 ] : null,
-            ])
-            ->values()->all();
+            ]);
     }
 }

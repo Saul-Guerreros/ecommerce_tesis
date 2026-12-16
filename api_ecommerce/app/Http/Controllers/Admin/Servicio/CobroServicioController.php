@@ -136,7 +136,16 @@ class CobroServicioController extends Controller
     // POST /api/admin/servicios/cobros/{id}/factura/generar
     public function generarFactura(GenerarFacturaServicioRequest $request, int $id): JsonResponse
     {
-        $venta = $this->mostrador->generarFactura($this->solicitud($id), $request->validated(), auth('api')->user());
+        $solicitud   = $this->solicitud($id);
+        $teniaFinal  = $solicitud->factura()->exists();
+        $venta       = $this->mostrador->generarFactura($solicitud, $request->validated(), auth('api')->user());
+
+        if ($teniaFinal) {
+            return $this->respuesta(
+                "Medios del saldo declarados para la factura {$venta->ven_nrodoc}. Registrá el cobro en la tabla de pagos.",
+                $id, 201
+            );
+        }
 
         return $this->respuesta(
             $venta->ven_estado === VentaCab::ESTADO_COBRADA

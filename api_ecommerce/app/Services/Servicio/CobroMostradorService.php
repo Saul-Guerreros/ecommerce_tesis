@@ -108,6 +108,18 @@ class CobroMostradorService
                     ]);
                 }
 
+                // Final ya emitida y saldo reabierto (cheque rebotado, pago
+                // rechazado): solo se declaran los medios nuevos.
+                $existente = $s->factura()->first();
+
+                if ($existente && !$existente->esACredito()) {
+                    $this->crearDeclarados($s, $medios, $usuario);
+                    $this->estadoPago->recalcular($s, $usuario->usu_id,
+                        "Medios del saldo declarados para la factura {$existente->ven_nrodoc} — Gs. " . $this->gs($asignado));
+
+                    return $existente->refresh();
+                }
+
                 $this->crearDeclarados($s, $medios, $usuario);
             }
 

@@ -169,11 +169,7 @@ class FacturaServicioPayloadBuilder extends FacturaPayloadBuilder
      */
     private function correoValidoSifen(?string $correo): bool
     {
-        $correo = trim((string) $correo);
-
-        return $correo !== ''
-            && filter_var($correo, FILTER_VALIDATE_EMAIL) !== false
-            && preg_match('/^[A-Za-z0-9._-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/', $correo) === 1;
+        return \App\Services\Facturacion\CorreoSifen::valido($correo);
     }
 
     private function rucServicio(string $ruc, VentaCab $venta): string

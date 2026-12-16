@@ -27,6 +27,12 @@
       <div>Saldo sin medio de pago: <strong>Gs. {{ formatoGs(saldo) }}</strong></div>
     </c-alert>
 
+    <c-alert color="warning" class="py-2 small" *ngIf="modo === 'saldo'">
+      La factura {{ d.facturas.final?.numero }} ya está emitida, pero quedó saldo sin medio de pago
+      (por ejemplo, un cheque rebotado). Declará con qué paga ahora el cliente:
+      <strong>Gs. {{ formatoGs(saldo) }}</strong>. No se emite otra factura.
+    </c-alert>
+
     <c-alert color="warning" class="py-2 small" *ngIf="bloqueo">{{ bloqueo }}</c-alert>
 
     <!-- Medios declarados -->
@@ -106,7 +112,7 @@
     </ng-container>
 
     <!-- Datos fiscales: la primera factura los congela -->
-    <ng-container *ngIf="visible">
+    <ng-container *ngIf="visible && modo !== 'saldo'">
       <hr />
       <h6 class="text-muted text-uppercase small">Datos de facturación</h6>
       <app-datos-facturacion-servicio [solicitudId]="d.sse_id"></app-datos-facturacion-servicio>
@@ -121,7 +127,7 @@
     <button cButton color="secondary" (click)="cerrar()" [disabled]="guardando">Cancelar</button>
     <button cButton color="success" class="text-white" (click)="guardar()" [disabled]="guardando || !!bloqueo">
       <c-spinner size="sm" *ngIf="guardando" class="me-1"></c-spinner>
-      {{ modo === 'final' ? 'Generar factura' : 'Emitir factura de anticipo' }}
+      {{ modo === 'final' ? 'Generar factura' : modo === 'saldo' ? 'Declarar medios' : 'Emitir factura de anticipo' }}
     </button>
   </c-modal-footer>
 </c-modal>

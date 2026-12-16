@@ -53,7 +53,9 @@ class AnticipoAplicacionService
         return DB::transaction(function () use ($s, $motivo, $usuario) {
             SolicitudServicio::whereKey($s->sse_id)->lockForUpdate()->first();
 
-            $final = $s->factura()->lockForUpdate()->first();
+            // Una final acreditada por completo ya no la devuelve factura():
+            // se busca la última sin reemplazar.
+            $final = $s->facturasFinales()->whereNull('ven_fecree')->lockForUpdate()->first();
 
             if (!$this->aplicaAnticipo($final)) {
                 throw ValidationException::withMessages(['anticipo' => 'La factura final no aplica un anticipo.']);

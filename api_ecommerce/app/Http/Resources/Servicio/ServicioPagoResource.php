@@ -126,8 +126,9 @@ class ServicioPagoResource extends JsonResource
                 'puede_editar'    => ($this->ctx['verificar'] ?? false) && $cheque->estaPendiente(),
                 'puede_descartar' => ($this->ctx['verificar'] ?? false) && $cheque->sch_estado === PagoCheque::EN_ESPERA,
                 'puede_recibir'   => ($this->ctx['verificar'] ?? false) && $cheque->estaPendiente() && $cheque->datosCompletos(),
-                // Pendiente, o recibido sin factura que lo declare (el papel se devuelve).
-                'puede_rechazar'  => ($this->ctx['verificar'] ?? false) && $cheque->estaPendiente(),
+                // Pendiente, o recibido que rebotó antes de cobrarse (el papel se devuelve).
+                'puede_rechazar'  => ($this->ctx['verificar'] ?? false)
+                    && ($cheque->estaPendiente() || ($cheque->fueRecibido() && !$cheque->fueAcreditado() && $pendiente)),
                 'falta_datos'     => $cheque->estaPendiente() && !$cheque->datosCompletos(),
             ] : null,
 
@@ -145,6 +146,8 @@ class ServicioPagoResource extends JsonResource
 
             'puede_cobrar'   => $pendiente && $documento
                 && (!$web || !$requcom || $validado)
+                // La factura tiene que adeudar al menos el monto del pago (NC descontadas).
+                && (float) $this->spa_monto <= (float) ($this->ctx[$anticipo ? 'saldo_anticipo' : 'saldo_final'] ?? PHP_FLOAT_MAX) + 0.01
                 && ($cheque === null || $cheque->fueRecibido())
                 && ($enCaja ? ($this->ctx['cajero'] ?? false) : ($this->ctx['gestiona'] ?? false)),
 

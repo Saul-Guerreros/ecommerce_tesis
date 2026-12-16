@@ -118,6 +118,8 @@ export interface AccionesCobro {
   generar_factura_credito?: boolean;
   saldo_por_declarar: number;
   declarar_medios: boolean;
+  /** Final ya emitida con saldo reabierto (p. ej. cheque rebotado): se declaran medios nuevos. */
+  declarar_saldo?: boolean;
   cobrar_entregar: boolean;
    /** Según los flags de Datos de Pago para la modalidad de la solicitud. */
   cheque_habilitado: boolean;

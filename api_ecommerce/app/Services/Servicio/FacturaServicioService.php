@@ -142,6 +142,9 @@ class FacturaServicioService
                 ]);
             }
 
+            // Final anterior acreditada por completo con NC: se reemplaza.
+            $anterior = $this->finalAReemplazar($s);
+
             // Crédito: la solicitud tiene que estar ACEPTADA. Si hay una en
             // evaluación o con la oferta sin responder, todavía no se sabe
             // si el servicio se cobra al contado o en cuotas.
@@ -169,7 +172,10 @@ class FacturaServicioService
             $totales = $this->calcularTotales($lineas);
 
             if ($credito) {
-                return $this->emitirACredito($s, $usuario, $sucursal, $credito, $lineas, $totales, $anticipo, $aplicado);
+                // La factura a crédito no pasa por emitir() de este método:
+                // el vínculo con la reemplazada se completa al volver.
+                return tap($this->emitirACredito($s, $usuario, $sucursal, $credito, $lineas, $totales, $anticipo, $aplicado),
+                    fn (VentaCab $v) => $anterior?->update(['ven_reepor' => $v->ven_id]));
             }
 
             $pagos = $this->pagosDeclarados($s, anticipo: false);
@@ -177,6 +183,7 @@ class FacturaServicioService
             $this->exigirPagosDelNeto($pagos, $totales['total'], $aplicado);
 
             $venta = $this->emitir($s, $usuario, $sucursal, VentaCab::TIPO_VENTA, $lineas, $totales, $anticipo, $aplicado);
+            $anterior?->update(['ven_reepor' => $venta->ven_id]);
 
             // Neto cero: el anticipo cubrió todo. No hay nada que cobrar.
             if ($totales['total'] <= 0.01) {
@@ -192,6 +199,39 @@ class FacturaServicioService
 
             return $venta;
         });
+    }
+
+    /**
+     * Final anterior que quedó sin efecto por una NC por su total. Se marca
+     * como reemplazada (sale de los índices únicos) para emitir la nueva.
+     * El anticipo que aplicaba tiene que estar liberado: la NC total lo
+     * libera sola; si no, se libera a mano desde "Devoluciones".
+     */
+    private function finalAReemplazar(SolicitudServicio $s): ?VentaCab
+    {
+        $anterior = $s->facturasFinales()->whereNull('ven_fecree')->lockForUpdate()->first();
+
+        if (!$anterior) {
+            return null;
+        }
+
+        if (!$anterior->sinEfectoPorNotaCredito()) {
+            throw ValidationException::withMessages([
+                'factura' => "La factura {$anterior->ven_nrodoc} sigue vigente: para refacturar tiene que estar acreditada "
+                    . 'por completo con nota de crédito y sin cobros (anulá el cobro antes).',
+            ]);
+        }
+
+        if ($anterior->ven_antvenid !== null && !$anterior->anticipoLiberado()) {
+            throw ValidationException::withMessages([
+                'factura' => "La factura {$anterior->ven_nrodoc} todavía tiene aplicado el anticipo: liberalo desde "
+                    . '"Devoluciones" antes de generar la factura nueva.',
+            ]);
+        }
+
+        $anterior->update(['ven_fecree' => now()]);
+
+        return $anterior;
     }
 
     // ---------- Factura a crédito ----------

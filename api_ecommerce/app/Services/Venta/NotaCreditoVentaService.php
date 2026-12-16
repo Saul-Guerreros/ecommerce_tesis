@@ -564,6 +564,16 @@ class NotaCreditoVentaService
             throw new \DomainException('Esta nota de crédito ya está anulada.');
         }
 
+        // La NC dejó sin efecto una final de servicio que ya se refacturó:
+        // anularla dejaría dos facturas vigentes por el mismo servicio.
+        $venta = VentaCab::find($nota->ncv_venid);
+
+        if ($venta?->fueReemplazada()) {
+            throw new \DomainException(
+                "La factura {$venta->ven_nrodoc} ya fue reemplazada por otra: la nota de crédito {$nota->ncv_nrodoc} no se puede anular."
+            );
+        }
+
         return DB::transaction(function () use ($nota, $usuario, $motivo) {
          // Si esta NC había liberado un anticipo, vuelve a quedar aplicado.
             $this->aplicaciones->alAnularNota($nota, $usuario);

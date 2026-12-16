@@ -14,7 +14,8 @@ import { ChequeDatos, CobroDetalle, MEDIOS_MOSTRADOR, MedioDeclarado, MetodoPago
  *   final         equipo LISTO: si queda saldo, el cajero declara sus medios
  *                 por el importe EXACTO; si no, se usan los pagos web.
  */
-export type ModoFactura = 'anticipo' | 'anticipo-web' | 'final';
+/** 'saldo': la final ya existe y se declaran medios para el saldo reabierto. */
+export type ModoFactura = 'anticipo' | 'anticipo-web' | 'final' | 'saldo';
 
 /**
  * Genera una factura del servicio. Ciclo comprobante -> FACTURA -> cobro:
@@ -63,7 +64,7 @@ export class GenerarFacturaServicioComponent implements OnInit, OnChanges {
       this.errores = [];
       this.medios.clear();
       if (this.modo === 'anticipo') this.agregarMedio();
-      if (this.modo === 'final' && this.pideMedios) this.agregarMedio(this.saldo);
+      if (this.esFinalOSaldo && this.pideMedios) this.agregarMedio(this.saldo);
     }
   }
 
@@ -119,8 +120,12 @@ export class GenerarFacturaServicioComponent implements OnInit, OnChanges {
   get saldo(): number { return this.detalle?.acciones.saldo_por_declarar ?? 0; }
   get tope(): number | null { return this.detalle?.acciones.tope_anticipo ?? null; }
 
+  get esFinalOSaldo(): boolean {
+    return this.modo === 'final' || this.modo === 'saldo';
+  }
+
   get pideMedios(): boolean {
-    return this.modo === 'anticipo' || (this.modo === 'final' && this.saldo > 0 && !!this.detalle?.acciones.declarar_medios);
+    return this.modo === 'anticipo' || (this.esFinalOSaldo && this.saldo > 0 && !!this.detalle?.acciones.declarar_medios);
   }
 
   /** Anticipo que se aplicará en la final (el backend aplica hasta el total). */
@@ -130,7 +135,7 @@ export class GenerarFacturaServicioComponent implements OnInit, OnChanges {
   }
 
   get bloqueo(): string | null {
-    if (this.modo === 'final' && this.saldo > 0 && !this.detalle?.acciones.declarar_medios) {
+    if (this.esFinalOSaldo && this.saldo > 0 && !this.detalle?.acciones.declarar_medios) {
       return 'Queda saldo sin medio de pago: lo declara un cajero de la sucursal del equipo.';
     }
     return null;
@@ -138,7 +143,7 @@ export class GenerarFacturaServicioComponent implements OnInit, OnChanges {
 
   get errorSuma(): string | null {
     if (!this.pideMedios || this.medios.length === 0) return null;
-    if (this.modo === 'final' && this.suma !== this.saldo) {
+    if (this.esFinalOSaldo && this.suma !== this.saldo) {
       return `Los medios suman Gs. ${this.formatoGs(this.suma)} y el saldo es Gs. ${this.formatoGs(this.saldo)}.`;
     }
     if (this.modo === 'anticipo' && this.tope !== null && this.suma > this.tope) {
@@ -148,7 +153,9 @@ export class GenerarFacturaServicioComponent implements OnInit, OnChanges {
   }
 
   get titulo(): string {
-    return this.modo === 'final' ? 'Generar factura' : this.modo === 'anticipo' ? 'Registrar anticipo' : 'Generar factura de anticipo';
+    return this.modo === 'final' ? 'Generar factura'
+      : this.modo === 'saldo' ? 'Declarar medios del saldo'
+      : this.modo === 'anticipo' ? 'Registrar anticipo' : 'Generar factura de anticipo';
   }
 
   // ---------- Guardar ----------

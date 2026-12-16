@@ -41,6 +41,7 @@ class VentaCab extends Model
         'ven_iva5', 'ven_iva10', 'ven_totiva',
         'ven_estado', 'ven_obs', 'ven_anulado', 'ven_anusid', 'ven_motanu',
         'ven_tipo', 'ven_antvenid', 'ven_antapl', 'ven_antlib', 'ven_fechlib', 'ven_usulib', 'ven_ncvlib',
+        'ven_fecree', 'ven_reepor',
     ];
 
     protected $casts = [
@@ -73,6 +74,8 @@ class VentaCab extends Model
         'ven_fechlib'     => 'datetime',
         'ven_usulib'      => 'integer',
         'ven_ncvlib'      => 'integer',
+        'ven_fecree'      => 'datetime',
+        'ven_reepor'      => 'integer',
     ];
 
     /**
@@ -113,6 +116,58 @@ class VentaCab extends Model
     public function esVigente(): bool
     {
         return $this->ven_estado !== self::ESTADO_ANULADA;
+    }
+
+    // ---------- Factura final sin efecto (NC por el total) ----------
+
+    /**
+     * Condición SQL de una factura final AL CONTADO que quedó sin efecto:
+     * tiene NC vigentes que cubren su total y ningún cobro registrado. Se
+     * usa en SolicitudServicio::factura() para que el servicio la trate como
+     * si no existiera y se pueda refacturar.
+     */
+    public static function sqlSinEfecto(): string
+    {
+        $anulada = NotaCreditoVenta::ESTADO_ANULADA;
+        $reciboAnulado = Recibo::ESTADO_ANULADO;
+
+        return "(venta_cab.ven_tipo = 'VENTA'
+            AND venta_cab.ven_condicion = " . self::CONDICION_CONTADO . "
+            AND EXISTS (SELECT 1 FROM nota_credito_venta n
+                        WHERE n.ncv_venid = venta_cab.ven_id AND n.ncv_estado <> {$anulada})
+            AND venta_cab.ven_total <= 0.01 + (SELECT COALESCE(SUM(n.ncv_total), 0) FROM nota_credito_venta n
+                        WHERE n.ncv_venid = venta_cab.ven_id AND n.ncv_estado <> {$anulada})
+            AND NOT EXISTS (SELECT 1 FROM recibo r
+                        WHERE r.rec_venid = venta_cab.ven_id AND r.rec_estado <> {$reciboAnulado}))";
+    }
+
+    /** Facturas que siguen produciendo efecto: ni reemplazadas ni acreditadas por completo sin cobro. */
+    public function scopeConEfecto(Builder $query): Builder
+    {
+        return $query->whereNull('venta_cab.ven_fecree')
+            ->whereRaw('NOT ' . self::sqlSinEfecto());
+    }
+
+    /** Misma regla que sqlSinEfecto(), sobre el modelo cargado. */
+    public function sinEfectoPorNotaCredito(): bool
+    {
+        return $this->esVigente()
+            && !$this->esAnticipo()
+            && !$this->esACredito()
+            && $this->notasCreditoVigentes()->exists()
+            && $this->totalAcreditado() + 0.01 >= (float) $this->ven_total
+            && !$this->cobros()->where('rec_estado', '<>', Recibo::ESTADO_ANULADO)->exists();
+    }
+
+    public function fueReemplazada(): bool
+    {
+        return $this->ven_fecree !== null;
+    }
+
+    /** En una final reemplazada: la factura que la sustituye. */
+    public function reemplazadaPor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'ven_reepor', 'ven_id');
     }
 
     // ---------- Relaciones ----------
