@@ -67,7 +67,12 @@ class CtaCobrar extends Model
 
     public function estaVencida(): bool
     {
-        return $this->estaPendiente() && $this->cco_vencim?->isPast() === true;
+        // Mismo criterio que scopeVencida(): vence AL TERMINAR el día del
+        // vencimiento. isPast() sobre la fecha (00:00) la daba por vencida
+        // durante todo el día en que todavía se puede pagar.
+        return $this->estaPendiente()
+            && $this->cco_vencim !== null
+            && $this->cco_vencim->toDateString() < now()->toDateString();
     }
 
     public function saldoPendiente(): float

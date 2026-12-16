@@ -47,6 +47,18 @@
     </div>
   </div>
 
+  <!-- Última solicitud cerrada sin crédito -->
+  <div class="alert alert-light border py-2 small mb-2"
+       *ngIf="!e.factura_a_credito && !e.solicitud && e.ultima_cerrada as ult">
+    Solicitud <a [routerLink]="['/solicitudes-credito', ult.scr_id]"><strong>{{ ult.numero }}</strong></a>
+    <c-badge class="ms-2" [color]="colorEstado(ult.estado)">{{ ult.estado_desc }}</c-badge>
+    <span *ngIf="ult.fecha" class="text-muted"> · {{ ult.fecha | date:'dd/MM/yyyy' }}</span>
+    <div *ngIf="ult.motivo">Motivo: {{ ult.motivo }}</div>
+    <div class="text-muted">
+      El servicio se cobra al contado<span *ngIf="e.permitido">, o se puede cargar una nueva solicitud</span>.
+    </div>
+  </div>
+
   <!-- Se puede pedir crédito -->
   <div *ngIf="e.permitido" class="d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div class="small">

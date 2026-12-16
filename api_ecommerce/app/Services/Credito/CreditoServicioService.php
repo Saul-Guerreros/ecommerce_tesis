@@ -2,6 +2,7 @@
 
 namespace App\Services\Credito;
 
+use App\Models\Credito\EstadoSolicitud;
 use App\Models\Credito\PlanCuotaServicio;
 use App\Models\Credito\SolicitudCredito;
 use App\Models\Credito\SolicitudCreditoDetalle;
@@ -52,7 +53,8 @@ class CreditoServicioService
      * tienda (botón "Pagar a crédito") y el panel (sección Crédito).
      *
      * @return array{permitido: bool, motivo: ?string, total: float, anticipo: float,
-     *               monto: float, planes: array, solicitud: ?array, factura_a_credito: bool}
+     *               monto: float, planes: array, solicitud: ?array, ultima_cerrada: ?array,
+     *               factura_a_credito: bool}
      */
     public function evaluar(SolicitudServicio $s): array
     {
@@ -78,6 +80,10 @@ class CreditoServicioService
             'monto'             => $monto,
             'planes'            => $planes,
             'solicitud'         => $enCurso ? $this->resumenSolicitud($enCurso) : null,
+            // Sin solicitud en curso, la última que se cerró sin crédito
+            // (rechazada por el admin, oferta rechazada o vencida): el
+            // cajero ve por qué el servicio vuelve a cobrarse al contado.
+            'ultima_cerrada'    => $enCurso ? null : $this->ultimaCerrada($s),
             'factura_a_credito' => (bool) $s->factura()->first()?->esACredito(),
         ];
     }
@@ -356,6 +362,36 @@ class CreditoServicioService
     private function ivaPorDentro(float $monto): float
     {
         return round($monto * self::TASA_SERVICIO / (100 + self::TASA_SERVICIO));
+    }
+
+    /**
+     * La solicitud más reciente del servicio, solo si terminó RECHAZADA o
+     * ANULADA. Si después se generó otra (en curso o convertida), no se
+     * muestra: el aviso dejaría de ser actual.
+     */
+    private function ultimaCerrada(SolicitudServicio $s): ?array
+    {
+        $ultima = $s->solicitudesCredito()->with('estado')->first();
+        $codigo = $ultima?->estado?->esc_codigo;
+
+        if (! in_array($codigo, [EstadoSolicitud::RECHAZADA, EstadoSolicitud::ANULADA], true)) {
+            return null;
+        }
+
+        // Último movimiento del historial: el que dejó la solicitud cerrada.
+        $cierre = $ultima->historial()->reorder('sch_fecha', 'desc')->orderByDesc('sch_id')->first();
+
+        $motivo = $codigo === EstadoSolicitud::RECHAZADA
+            ? trim(($ultima->etiquetaMotivoRechazo() ?? 'Rechazada')
+                . ($ultima->scr_detrec ? ': ' . $ultima->scr_detrec : ''))
+            : $cierre?->sch_observ;
+
+        return $this->resumenSolicitud($ultima) + [
+            'motivo' => $motivo ?: null,
+            'fecha'  => $cierre?->sch_fecha
+                ? \Illuminate\Support\Carbon::parse($cierre->sch_fecha)->format('Y-m-d')
+                : null,
+        ];
     }
 
     private function resumenSolicitud(SolicitudCredito $c): array

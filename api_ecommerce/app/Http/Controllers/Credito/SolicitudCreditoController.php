@@ -270,7 +270,11 @@ class SolicitudCreditoController extends Controller
         $usuario = $this->clienteAutenticado();
 
         return response()->json([
-            'data' => $this->creditoServicio->evaluar($this->servicioDelCliente($usuario, $numero)),
+            // ultima_cerrada lleva el motivo interno del rechazo: solo para el panel.
+            'data' => \Illuminate\Support\Arr::except(
+                $this->creditoServicio->evaluar($this->servicioDelCliente($usuario, $numero)),
+                ['ultima_cerrada'],
+            ),
         ], 200);
     }
 

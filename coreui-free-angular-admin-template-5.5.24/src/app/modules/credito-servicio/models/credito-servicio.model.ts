@@ -30,6 +30,12 @@ export interface SolicitudCreditoServicioResumen {
   plazo_vigente: boolean;
 }
 
+/** Última solicitud cerrada sin crédito (rechazada por el admin, oferta rechazada o vencida). */
+export interface SolicitudCreditoCerrada extends SolicitudCreditoServicioResumen {
+  motivo: string | null;
+  fecha: string | null;
+}
+
 /** GET admin/servicios/cobros/{id}/credito */
 export interface CreditoServicioEstado {
   permitido: boolean;
@@ -39,6 +45,7 @@ export interface CreditoServicioEstado {
   monto: number;
   planes: PlanOfrecido[];
   solicitud: SolicitudCreditoServicioResumen | null;
+  ultima_cerrada: SolicitudCreditoCerrada | null;
   factura_a_credito: boolean;
   perfil: { scr_cedula: string | null; scr_nombre: string; scr_apelli: string; scr_fechna: string | null };
 }

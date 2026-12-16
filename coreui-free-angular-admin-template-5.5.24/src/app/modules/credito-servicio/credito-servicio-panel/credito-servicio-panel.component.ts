@@ -185,7 +185,7 @@ export class CreditoServicioPanelComponent implements OnChanges {
   }
 
   colorEstado(codigo: string): string {
-    return ({ PENDIENTE: 'warning', EN_REVISION: 'info', APROBADA: 'success', ACEPTADA: 'primary' } as Record<string, string>)[codigo] ?? 'secondary';
+    return ({ PENDIENTE: 'warning', EN_REVISION: 'info', APROBADA: 'success', ACEPTADA: 'primary', RECHAZADA: 'danger', ANULADA: 'secondary' } as Record<string, string>)[codigo] ?? 'secondary';
   }
 
   etiqueta(valor: string): string {
