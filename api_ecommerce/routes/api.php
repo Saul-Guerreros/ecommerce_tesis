@@ -444,34 +444,61 @@ Route::group([
     'middleware'=> ['auth:api', 'permiso:dashboard.ver'],   // <- solo agregar esta línea
     'prefix'=> 'admin'
 ], function ($router) {
-    Route::get('sliders-destinos', [SliderController::class, 'destinos']);
-    Route::resource('sliders', SliderController::class);
-    Route::post('sliders/{id}', [SliderController::class, 'update']);
+    /*
+    | Este grupo exige solo 'dashboard.ver', que tienen TODOS los roles del
+    | panel. Por eso cada módulo declara además su propio permiso: el de la
+    | pantalla que lo administra (el mismo código que usa el menú, ver
+    | App\Support\OpcionesAdmin). Quedan solo con 'dashboard.ver' los
+    | "select" y "config" de catálogos que otros formularios cargan como
+    | listas desplegables (ciudades, sucursales, tipos de documento...).
+    | Si una pantalla nueva necesita datos de otro módulo, agregá su permiso
+    | a la lista del grupo de LECTURA de ese módulo, nunca a la de escritura.
+    */
 
-    Route::get('atributos', [AtributoController::class, 'index']);
-    Route::post('atributos', [AtributoController::class, 'store']);
-    Route::put('atributos/{id}', [AtributoController::class, 'update']);
-    Route::delete('atributos/{id}', [AtributoController::class, 'destroy']);
+    // --- Publicación web: sliders ---
+    Route::middleware('permiso:sliders.ver,sliders.gestionar')->group(function () {
+        Route::get('sliders-destinos', [SliderController::class, 'destinos']);
+        Route::resource('sliders', SliderController::class);
+        Route::post('sliders/{id}', [SliderController::class, 'update']);
+    });
 
-    Route::post('propiedades', [AtributoController::class, 'storePropiedad']);
-    Route::delete('propiedades/{id}', [AtributoController::class, 'destroyPropiedad']);
+    // --- Atributos y propiedades ---
+    Route::middleware('permiso:atributos.ver,atributos.gestionar')->group(function () {
+        Route::get('atributos', [AtributoController::class, 'index']);
+        Route::post('atributos', [AtributoController::class, 'store']);
+        Route::put('atributos/{id}', [AtributoController::class, 'update']);
+        Route::delete('atributos/{id}', [AtributoController::class, 'destroy']);
 
-    Route::get('especificaciones', [EspecificacionProductoController::class, 'index']);
-    Route::post('especificaciones', [EspecificacionProductoController::class, 'store']);
-    Route::put('especificaciones/{id}', [EspecificacionProductoController::class, 'update']);
-    Route::delete('especificaciones/{id}', [EspecificacionProductoController::class, 'destroy']);
-	
-	Route::post('especificaciones/duplicar', [EspecificacionProductoController::class, 'duplicar']);
-	
-	Route::get("cupones/config", [CuponeController::class, "config"]);
-    Route::resource("cupones", CuponeController::class);
-   
-    Route::resource("discounts", DiscountController::class);
-	Route::get('discounts/producto/{id}/vigentes', [DiscountController::class, 'vigentesPorProducto']);
+        Route::post('propiedades', [AtributoController::class, 'storePropiedad']);
+        Route::delete('propiedades/{id}', [AtributoController::class, 'destroyPropiedad']);
+    });
+
+    // --- Especificaciones de producto (ficha) ---
+    Route::middleware('permiso:atributos.ver,productos.ver,publicaciones.ver,plantillas-ficha.ver')->group(function () {
+        Route::get('especificaciones', [EspecificacionProductoController::class, 'index']);
+        Route::post('especificaciones', [EspecificacionProductoController::class, 'store']);
+        Route::put('especificaciones/{id}', [EspecificacionProductoController::class, 'update']);
+        Route::delete('especificaciones/{id}', [EspecificacionProductoController::class, 'destroy']);
+        Route::post('especificaciones/duplicar', [EspecificacionProductoController::class, 'duplicar']);
+    });
+
+    // --- Cupones y campañas de descuento ---
+    // La configuración de cupones también la carga el formulario de campañas.
+    Route::get("cupones/config", [CuponeController::class, "config"])
+        ->middleware('permiso:cupones.ver,descuentos.ver');
+    Route::resource("cupones", CuponeController::class)->middleware('permiso:cupones.ver');
+
+    Route::middleware('permiso:descuentos.ver')->group(function () {
+        Route::resource("discounts", DiscountController::class);
+    });
+    Route::get('discounts/producto/{id}/vigentes', [DiscountController::class, 'vigentesPorProducto'])
+        ->middleware('permiso:descuentos.ver,productos.ver,publicaciones.ver');
 
     // Módulo Configuracion: Fase 1 ---
-    Route::patch('empresas/{id}/estado', [EmpresaController::class, 'toggleEstado']);
-    Route::apiResource('empresas', EmpresaController::class);
+    Route::middleware('permiso:empresas.ver')->group(function () {
+        Route::patch('empresas/{id}/estado', [EmpresaController::class, 'toggleEstado']);
+        Route::apiResource('empresas', EmpresaController::class);
+    });
 
     // Contenido del sitio web: Atención al Cliente, Sobre nosotros y Contacto.
     // Antes solo exigía 'dashboard.ver' (cualquier usuario del panel podía editar Términos).
@@ -489,161 +516,236 @@ Route::group([
         Route::put('datos-contacto', [DatosContactoController::class, 'update']);
     });
 
+    // ---- Catálogos: select/config libres para el panel, ABM con permiso ----
+
     //Sucursales
     Route::get('sucursales/config', [SucursalController::class, 'config']);
-    Route::get('sucursales/select', [SucursalController::class, 'select']);   // <-- agregar
-    Route::patch('sucursales/{id}/estado', [SucursalController::class, 'toggleEstado']);
-    Route::apiResource('sucursales', SucursalController::class)
-    ->parameters(['sucursales' => 'sucursal']); // fuerza el nombre del parámetro a 'sucursal' Para Ciudad
+    Route::get('sucursales/select', [SucursalController::class, 'select']);
+    Route::middleware('permiso:sucursales.ver')->group(function () {
+        Route::patch('sucursales/{id}/estado', [SucursalController::class, 'toggleEstado']);
+        Route::apiResource('sucursales', SucursalController::class)
+            ->parameters(['sucursales' => 'sucursal']); // fuerza el nombre del parámetro a 'sucursal' Para Ciudad
+    });
+
     //Departamentos
     Route::get('departamentos/select', [DepartamentoController::class, 'select']);
-    Route::patch('departamentos/{id}/estado', [DepartamentoController::class, 'toggleEstado']);
-    Route::apiResource('departamentos', DepartamentoController::class);
+    Route::middleware('permiso:departamentos.ver')->group(function () {
+        Route::patch('departamentos/{id}/estado', [DepartamentoController::class, 'toggleEstado']);
+        Route::apiResource('departamentos', DepartamentoController::class);
+    });
 
     //Ciudades
     Route::get('ciudades/config', [CiudadController::class, 'config']);
     Route::get('ciudades/select', [CiudadController::class, 'select']);
-    Route::patch('ciudades/{id}/estado', [CiudadController::class, 'toggleEstado']);
-    Route::apiResource('ciudades', CiudadController::class);
+    Route::middleware('permiso:ciudades.ver')->group(function () {
+        Route::patch('ciudades/{id}/estado', [CiudadController::class, 'toggleEstado']);
+        Route::apiResource('ciudades', CiudadController::class);
+    });
 
-    //Barrios
+    //Barrios y calles (sin opción propia en el menú: van con Ciudades)
     Route::get('barrios/config', [BarrioController::class, 'config']);
     Route::get('barrios/select', [BarrioController::class, 'select']);
-    Route::patch('barrios/{id}/estado', [BarrioController::class, 'toggleEstado']);
-    Route::apiResource('barrios', BarrioController::class);
-
-    //Calles
     Route::get('calles/config', [CalleController::class, 'config']);
     Route::get('calles/select', [CalleController::class, 'select']);
-    Route::patch('calles/{id}/estado', [CalleController::class, 'toggleEstado']);
-    Route::apiResource('calles', CalleController::class);
+    Route::middleware('permiso:ciudades.ver,departamentos.ver')->group(function () {
+        Route::patch('barrios/{id}/estado', [BarrioController::class, 'toggleEstado']);
+        Route::apiResource('barrios', BarrioController::class);
 
-     // --- Tipos de documento ---
+        Route::patch('calles/{id}/estado', [CalleController::class, 'toggleEstado']);
+        Route::apiResource('calles', CalleController::class);
+    });
+
+    // --- Tipos de documento ---
     Route::get('tipos-documento/select', [TipoDocumentoController::class, 'select']);
-    Route::patch('tipos-documento/{id}/estado', [TipoDocumentoController::class, 'toggleEstado']);
-    Route::apiResource('tipos-documento', TipoDocumentoController::class)->parameters(['tipos-documento' => 'id']);
+    Route::middleware('permiso:tipos-documento.ver')->group(function () {
+        Route::patch('tipos-documento/{id}/estado', [TipoDocumentoController::class, 'toggleEstado']);
+        Route::apiResource('tipos-documento', TipoDocumentoController::class)->parameters(['tipos-documento' => 'id']);
+    });
 
     Route::get('depositos/config', [DepositoController::class, 'config']);
     Route::get('depositos/select', [DepositoController::class, 'select']);
-    Route::patch('depositos/{id}/estado', [DepositoController::class, 'toggleEstado']);
-    Route::patch('depositos/{id}/principal', [DepositoController::class, 'marcarPrincipal']);
-    Route::apiResource('depositos', DepositoController::class);
+    Route::middleware('permiso:depositos.ver')->group(function () {
+        Route::patch('depositos/{id}/estado', [DepositoController::class, 'toggleEstado']);
+        Route::patch('depositos/{id}/principal', [DepositoController::class, 'marcarPrincipal']);
+        Route::apiResource('depositos', DepositoController::class);
+    });
 
-    Route::get("clientes/config", [ClienteController::class, "config"]);
-    Route::get("clientes/buscar-persona", [ClienteController::class, "buscarPersona"]);
-    Route::patch("clientes/{cliente}/estado", [ClienteController::class, "cambiarEstado"]);
-    Route::resource("clientes", ClienteController::class)
-    ->only(['index','store','update','destroy']);
-    Route::post("clientes/{cliente}/codigo-vinculacion", [ClienteController::class, "codigoVinculacion"])
-        ->whereNumber('cliente')->middleware('throttle:20,1');
+    // --- Clientes (datos personales: todo con permiso) ---
+    Route::middleware('permiso:clientes.ver')->group(function () {
+        Route::get("clientes/config", [ClienteController::class, "config"]);
+        Route::get("clientes/buscar-persona", [ClienteController::class, "buscarPersona"]);
+        Route::patch("clientes/{cliente}/estado", [ClienteController::class, "cambiarEstado"]);
+        Route::resource("clientes", ClienteController::class)
+        ->only(['index','store','update','destroy']);
+        Route::post("clientes/{cliente}/codigo-vinculacion", [ClienteController::class, "codigoVinculacion"])
+            ->whereNumber('cliente')->middleware('throttle:20,1');
+    });
 
     // --- Tipos de cliente ---
     Route::get('tipos-cliente/select', [TipoClienteController::class, 'select']);
-    Route::patch('tipos-cliente/{id}/estado', [TipoClienteController::class, 'toggleEstado']);
-    Route::apiResource('tipos-cliente', TipoClienteController::class)->parameters(['tipos-cliente' => 'id']);
+    Route::middleware('permiso:tipos-cliente.ver')->group(function () {
+        Route::patch('tipos-cliente/{id}/estado', [TipoClienteController::class, 'toggleEstado']);
+        Route::apiResource('tipos-cliente', TipoClienteController::class)->parameters(['tipos-cliente' => 'id']);
+    });
 
     Route::get('cargos/select', [CargoController::class, 'select']);
-    Route::patch('cargos/{id}/estado', [CargoController::class, 'toggleEstado']);
-    Route::apiResource('cargos', CargoController::class)->parameters(['cargos' => 'id']);
+    Route::middleware('permiso:cargos.ver')->group(function () {
+        Route::patch('cargos/{id}/estado', [CargoController::class, 'toggleEstado']);
+        Route::apiResource('cargos', CargoController::class)->parameters(['cargos' => 'id']);
+    });
 
-    Route::get('funcionarios/config', [FuncionarioController::class, 'config']);
-    Route::get('funcionarios/buscar-persona', [FuncionarioController::class, 'buscarPersona']);
-    Route::patch('funcionarios/{id}/estado', [FuncionarioController::class, 'cambiarEstado']);
-    Route::apiResource('funcionarios', FuncionarioController::class)->only(['index', 'store', 'update', 'destroy']) ->parameters(['funcionarios' => 'id']);
+    // --- Funcionarios (datos personales: todo con permiso) ---
+    Route::middleware('permiso:funcionarios.ver')->group(function () {
+        Route::get('funcionarios/config', [FuncionarioController::class, 'config']);
+        Route::get('funcionarios/buscar-persona', [FuncionarioController::class, 'buscarPersona']);
+        Route::patch('funcionarios/{id}/estado', [FuncionarioController::class, 'cambiarEstado']);
+        Route::apiResource('funcionarios', FuncionarioController::class)->only(['index', 'store', 'update', 'destroy']) ->parameters(['funcionarios' => 'id']);
+    });
 
     //Para Tipo_iva, Tipo_Comprobante, Timbrado
     Route::get('tipos-iva/select', [TipoIvaController::class, 'select']);
-    Route::patch('tipos-iva/{id}/estado', [TipoIvaController::class, 'toggleEstado']);
-    Route::apiResource('tipos-iva', TipoIvaController::class);
+    Route::middleware('permiso:tipos-iva.ver')->group(function () {
+        Route::patch('tipos-iva/{id}/estado', [TipoIvaController::class, 'toggleEstado']);
+        Route::apiResource('tipos-iva', TipoIvaController::class);
+    });
 
     Route::get('tipos-comprobante/select', [TipoComprobanteController::class, 'select']);
-    Route::patch('tipos-comprobante/{id}/estado', [TipoComprobanteController::class, 'toggleEstado']);
-    Route::apiResource('tipos-comprobante', TipoComprobanteController::class);
+    Route::middleware('permiso:tipos-comprobante.ver')->group(function () {
+        Route::patch('tipos-comprobante/{id}/estado', [TipoComprobanteController::class, 'toggleEstado']);
+        Route::apiResource('tipos-comprobante', TipoComprobanteController::class);
+    });
 
     // --- Timbrados ---
     Route::get('timbrados/config', [TimbradoController::class, 'config']);
     Route::get('timbrados/select', [TimbradoController::class, 'select']);
-    Route::patch('timbrados/{id}/estado', [TimbradoController::class, 'toggleEstado']);
-    Route::apiResource('timbrados', TimbradoController::class);
+    Route::middleware('permiso:timbrados.ver')->group(function () {
+        Route::patch('timbrados/{id}/estado', [TimbradoController::class, 'toggleEstado']);
+        Route::apiResource('timbrados', TimbradoController::class);
+    });
 
     // --- Modulo Compras: Fase 3 (proveedores) ---
     //--Tipo_Proveedores
     Route::get('tipos-proveedor/select', [TipoProveedorController::class, 'select']);
-    Route::patch('tipos-proveedor/{id}/estado', [TipoProveedorController::class, 'toggleEstado']);
-    Route::apiResource('tipos-proveedor', TipoProveedorController::class);
+    Route::middleware('permiso:tipos-proveedor.ver')->group(function () {
+        Route::patch('tipos-proveedor/{id}/estado', [TipoProveedorController::class, 'toggleEstado']);
+        Route::apiResource('tipos-proveedor', TipoProveedorController::class);
+    });
 
     //--Proveedores y Contactos
     Route::get('proveedores/config', [ProveedorController::class, 'config']);
     Route::get('proveedores/select', [ProveedorController::class, 'select']);
-    Route::patch('proveedores/{id}/estado', [ProveedorController::class, 'toggleEstado']);
-    Route::apiResource('proveedores', ProveedorController::class);
+    Route::middleware('permiso:proveedores.ver')->group(function () {
+        Route::patch('proveedores/{id}/estado', [ProveedorController::class, 'toggleEstado']);
+        Route::apiResource('proveedores', ProveedorController::class);
 
-    // --- Contactos de proveedor (sin config/select: se usan solo desde
-    //     dentro del formulario de un proveedor puntual) ---
-    Route::patch('contactos-proveedor/{id}/estado', [ContactoProveedorController::class, 'toggleEstado']);
-    Route::apiResource('contactos-proveedor', ContactoProveedorController::class);
+        // --- Contactos de proveedor (sin config/select: se usan solo desde
+        //     dentro del formulario de un proveedor puntual) ---
+        Route::patch('contactos-proveedor/{id}/estado', [ContactoProveedorController::class, 'toggleEstado']);
+        Route::apiResource('contactos-proveedor', ContactoProveedorController::class);
+    });
 
-    // --- Timbrados de proveedor (sub-recurso de Proveedor) ---
-    Route::get('timbrados-proveedor/config', [TimbradoProveedorController::class, 'config']);
-    Route::patch('timbrados-proveedor/{id}/estado', [TimbradoProveedorController::class, 'toggleEstado']);
-    Route::apiResource('timbrados-proveedor', TimbradoProveedorController::class)->except('show');
+    // --- Timbrados de proveedor (sub-recurso de Proveedor; también se cargan
+    //     desde la factura de compra) ---
+    Route::middleware('permiso:proveedores.ver,facturas-compra.ver')->group(function () {
+        Route::get('timbrados-proveedor/config', [TimbradoProveedorController::class, 'config']);
+        Route::patch('timbrados-proveedor/{id}/estado', [TimbradoProveedorController::class, 'toggleEstado']);
+        Route::apiResource('timbrados-proveedor', TimbradoProveedorController::class)->except('show');
+    });
 
     // --- Unidades de medida ---
     Route::get('unidades-medida/select', [UnidadMedidaController::class, 'select']);
-    Route::patch('unidades-medida/{id}/estado', [UnidadMedidaController::class, 'toggleEstado']);
-    Route::apiResource('unidades-medida', UnidadMedidaController::class);
+    Route::middleware('permiso:unidades-medida.ver')->group(function () {
+        Route::patch('unidades-medida/{id}/estado', [UnidadMedidaController::class, 'toggleEstado']);
+        Route::apiResource('unidades-medida', UnidadMedidaController::class);
+    });
 
     // --- Productos ---
-    Route::get('productos/config', [ProductoController::class, 'config']);
+    // LECTURA: además de Productos, la usan ajustes, facturas de compra,
+    // publicación web, plantillas, inventario inteligente, cuotas, precios y stock.
     Route::get('ecommerce/menus', [VitrinaController::class, 'menus']);
-    Route::get('productos/select', [ProductoController::class, 'select']);
-    Route::patch('productos/{id}/estado', [ProductoController::class, 'toggleEstado']);
-    Route::apiResource('productos', ProductoController::class);
-    
-    // --- Equivalencias de unidad por producto (sin config/select: se usan
-    //solo desde dentro del formulario de un producto puntual) ---
-    Route::patch('producto-equivalencias/{id}/estado', [ProductoEquivalenciaController::class, 'toggleEstado']);
-    Route::apiResource('producto-equivalencias', ProductoEquivalenciaController::class)->except(['show']);
+    Route::middleware('permiso:productos.ver,ajustes-inventario.ver,facturas-compra.ver,publicaciones.ver,'
+        . 'plantillas-ficha.ver,inventario-inteligente.ver,cuotas.ver,precios.ver,stock.ver,kardex.ver')
+        ->group(function () {
+            Route::get('productos/config', [ProductoController::class, 'config']);
+            Route::get('productos/select', [ProductoController::class, 'select']);
+            Route::apiResource('productos', ProductoController::class)->only(['index', 'show']);
+            Route::apiResource('producto-equivalencias', ProductoEquivalenciaController::class)->only(['index']);
+        });
+    // ESCRITURA: solo la pantalla Productos.
+    Route::middleware('permiso:productos.ver')->group(function () {
+        Route::patch('productos/{id}/estado', [ProductoController::class, 'toggleEstado']);
+        Route::apiResource('productos', ProductoController::class)->except(['index', 'show']);
+
+        // --- Equivalencias de unidad por producto (sin config/select: se usan
+        //solo desde dentro del formulario de un producto puntual) ---
+        Route::patch('producto-equivalencias/{id}/estado', [ProductoEquivalenciaController::class, 'toggleEstado']);
+        Route::apiResource('producto-equivalencias', ProductoEquivalenciaController::class)->except(['index', 'show']);
+    });
 
     // --- Configuración de Cuotas por producto (Gestión de Cuotas) ---
-    Route::get('configuraciones-cuota/productos', [ConfiguracionCuotaController::class, 'productos']);
-    Route::patch('configuraciones-cuota/{id}/estado', [ConfiguracionCuotaController::class, 'toggleEstado']);
-    Route::apiResource('configuraciones-cuota', ConfiguracionCuotaController::class)->except(['show']);
+    Route::middleware('permiso:cuotas.ver')->group(function () {
+        Route::get('configuraciones-cuota/productos', [ConfiguracionCuotaController::class, 'productos']);
+        Route::patch('configuraciones-cuota/{id}/estado', [ConfiguracionCuotaController::class, 'toggleEstado']);
+        Route::apiResource('configuraciones-cuota', ConfiguracionCuotaController::class)->except(['show']);
+    });
 
     // --- Publicación Web (ficha pública de un producto) ---
-    Route::get('productos/{producto}/publicacion', [PublicacionWebController::class, 'show']);
-    Route::post('productos/{producto}/publicacion', [PublicacionWebController::class, 'guardar']);
-    Route::delete('productos/{producto}/publicacion/imagenes/{imagen}', [PublicacionWebController::class, 'eliminarImagen']);
-    Route::get('productos/{producto}/ficha-tecnica', [FichaTecnicaController::class, 'show']);
+    Route::middleware('permiso:publicaciones.ver,productos.ver')->group(function () {
+        Route::get('productos/{producto}/publicacion', [PublicacionWebController::class, 'show']);
+        Route::post('productos/{producto}/publicacion', [PublicacionWebController::class, 'guardar']);
+        Route::delete('productos/{producto}/publicacion/imagenes/{imagen}', [PublicacionWebController::class, 'eliminarImagen']);
+    });
+    Route::get('productos/{producto}/ficha-tecnica', [FichaTecnicaController::class, 'show'])
+        ->middleware('permiso:publicaciones.ver,productos.ver,plantillas-ficha.ver');
 
 
     // --- Compras (modulo transaccional: sin apiResource, sin toggleEstado) ---
-    Route::get('compras/config', [CompraController::class, 'config']);
-    Route::get('compras', [CompraController::class, 'index']);
-    Route::get('compras/{id}', [CompraController::class, 'show']);
-    Route::post('compras', [CompraController::class, 'store']);
-    Route::patch('compras/{id}/anular', [CompraController::class, 'anular']);
+    // LECTURA: facturas de compra, cuentas por pagar y libro de compras.
+    Route::middleware('permiso:facturas-compra.ver,cuentas-por-pagar.ver,libro-compra.ver')->group(function () {
+        Route::get('compras/config', [CompraController::class, 'config']);
+        Route::get('compras', [CompraController::class, 'index']);
+        Route::get('compras/{id}', [CompraController::class, 'show']);
+        Route::get('compras/{id}/notas-credito/config', [NotaCreditoController::class, 'config']);
+        Route::get('compras/{id}/notas-credito', [NotaCreditoController::class, 'index']);
+        // --- Cuotas de credito de Compras ---
+        Route::get('compras/{id}/cuotas', [CuotaCompraController::class, 'index']);
+    });
+    // ESCRITURA: solo Facturas de compra.
+    Route::middleware('permiso:facturas-compra.ver')->group(function () {
+        Route::post('compras', [CompraController::class, 'store']);
+        Route::patch('compras/{id}/anular', [CompraController::class, 'anular']);
+        Route::post('compras/{id}/notas-credito', [NotaCreditoController::class, 'store']);
+    });
 
     //--Ajuste Inventario
-    Route::get('ajustes-inventario/config', [AjusteInventarioController::class, 'config']);
-    Route::get('ajustes-inventario', [AjusteInventarioController::class, 'index']);
-    Route::get('ajustes-inventario/{id}', [AjusteInventarioController::class, 'show']);
-    Route::post('ajustes-inventario', [AjusteInventarioController::class, 'store']);
-    Route::patch('ajustes-inventario/{id}/confirmar', [AjusteInventarioController::class, 'confirmar']);
-    Route::patch('ajustes-inventario/{id}/anular', [AjusteInventarioController::class, 'anular']);
-    Route::delete('ajustes-inventario/{id}', [AjusteInventarioController::class, 'destroy']);
+    Route::middleware('permiso:ajustes-inventario.ver')->group(function () {
+        Route::get('ajustes-inventario/config', [AjusteInventarioController::class, 'config']);
+        Route::get('ajustes-inventario', [AjusteInventarioController::class, 'index']);
+        Route::get('ajustes-inventario/{id}', [AjusteInventarioController::class, 'show']);
+        Route::post('ajustes-inventario', [AjusteInventarioController::class, 'store']);
+        Route::patch('ajustes-inventario/{id}/confirmar', [AjusteInventarioController::class, 'confirmar']);
+        Route::patch('ajustes-inventario/{id}/anular', [AjusteInventarioController::class, 'anular']);
+        Route::delete('ajustes-inventario/{id}', [AjusteInventarioController::class, 'destroy']);
+    });
 
     // --- Movimiento_Stock (solo lectura)
-    Route::get('movimientos-stock/config', [MovimientoStockController::class, 'config']);
-    Route::get('movimientos-stock', [MovimientoStockController::class, 'index']);
+    Route::middleware('permiso:kardex.ver')->group(function () {
+        Route::get('movimientos-stock/config', [MovimientoStockController::class, 'config']);
+        Route::get('movimientos-stock', [MovimientoStockController::class, 'index']);
+    });
 
     // --- Stock_actual (solo lectura)
-    Route::get('stock/config', [StockController::class, 'config']);
-    Route::get('stock', [StockController::class, 'index']);
+    Route::middleware('permiso:stock.ver')->group(function () {
+        Route::get('stock/config', [StockController::class, 'config']);
+        Route::get('stock', [StockController::class, 'index']);
+    });
 
-    Route::get('roles/config', [RolController::class, 'config']);
-    Route::patch('roles/{id}/estado', [RolController::class, 'toggleEstado']);
-    Route::apiResource('roles', RolController::class);
+    // --- Roles: antes bastaba 'dashboard.ver' (cualquier usuario del panel podía crearlos o borrarlos) ---
+    Route::middleware('permiso:roles.gestionar')->group(function () {
+        Route::get('roles/config', [RolController::class, 'config']);
+        Route::patch('roles/{id}/estado', [RolController::class, 'toggleEstado']);
+        Route::apiResource('roles', RolController::class);
+    });
 
 	// --- Permisos por rol (matriz de acceso a las opciones del panel) ---
     Route::middleware('permiso:permisos.gestionar')->group(function () {
@@ -653,28 +755,40 @@ Route::group([
 
 
     //Precios
-    Route::get('precios', [PrecioController::class, 'index']);
-    Route::get('precios/{id}', [PrecioController::class, 'show']);
-    Route::patch('precios/{id}', [PrecioController::class, 'update']);
+    Route::middleware('permiso:precios.ver')->group(function () {
+        Route::get('precios', [PrecioController::class, 'index']);
+        Route::get('precios/{id}', [PrecioController::class, 'show']);
+        Route::patch('precios/{id}', [PrecioController::class, 'update']);
+    });
 
     Route::get('tipos-ajuste/select', [TipoAjusteController::class, 'select']);
-    Route::patch('tipos-ajuste/{id}/estado', [TipoAjusteController::class, 'toggleEstado']);
-    Route::apiResource('tipos-ajuste', TipoAjusteController::class);
+    Route::middleware('permiso:tipos-ajuste.ver')->group(function () {
+        Route::patch('tipos-ajuste/{id}/estado', [TipoAjusteController::class, 'toggleEstado']);
+        Route::apiResource('tipos-ajuste', TipoAjusteController::class);
+    });
 
     // Configuración general de precios (singleton: solo show/update)
-    Route::get('configuracion-precio', [ConfiguracionPrecioController::class, 'show']);
-    Route::patch('configuracion-precio', [ConfiguracionPrecioController::class, 'update']);
- 
-        // Configuración general de la tienda (singleton: avisos de stock)
-    Route::get('configuracion-tienda', [ConfiguracionTiendaController::class, 'show']);
-    Route::patch('configuracion-tienda', [ConfiguracionTiendaController::class, 'update']);
+    Route::middleware('permiso:configuracion-margen.ver')->group(function () {
+        Route::get('configuracion-precio', [ConfiguracionPrecioController::class, 'show']);
+        Route::patch('configuracion-precio', [ConfiguracionPrecioController::class, 'update']);
+    });
+
+    // Configuración general de la tienda (singleton: avisos de stock).
+    // La edita Alertas de stock y también la pantalla Métodos de pago.
+    Route::middleware('permiso:alertas-stock.ver,metodos-pago.ver')->group(function () {
+        Route::get('configuracion-tienda', [ConfiguracionTiendaController::class, 'show']);
+        Route::patch('configuracion-tienda', [ConfiguracionTiendaController::class, 'update']);
+    });
 
     // Configuración de envío (singleton: gratis / fijo / sucursal)
-    Route::get('configuracion-envio', [ConfiguracionEnvioController::class, 'show']);
-    Route::patch('configuracion-envio', [ConfiguracionEnvioController::class, 'update']);
+    Route::middleware('permiso:configuracion-envio.ver')->group(function () {
+        Route::get('configuracion-envio', [ConfiguracionEnvioController::class, 'show']);
+        Route::patch('configuracion-envio', [ConfiguracionEnvioController::class, 'update']);
+    });
 
     // Tarifas por sucursal + ciudad (solo relevante cuando el modo es "sucursal")
-    Route::apiResource('tarifas-envio', TarifaEnvioController::class)->except(['show']);
+    Route::apiResource('tarifas-envio', TarifaEnvioController::class)->except(['show'])
+        ->middleware('permiso:tarifas-envio.ver');
 
     // --- Auditoría (solo lectura). Reservada a quien tenga 'usuarios.ver' (el Vendedor no lo tiene) ---
     Route::middleware('permiso:auditoria.ver')->prefix('seguridad')->group(function () { 
@@ -683,48 +797,48 @@ Route::group([
         Route::get('intentos-sesion',    [AuditoriaController::class, 'intentosSesion']);
         Route::get('tokens',             [AuditoriaController::class, 'tokens']);
     });
-    
-    // junto al bloque de "Compras":
-    Route::get('compras/{id}/notas-credito/config', [NotaCreditoController::class, 'config']);
-    Route::get('compras/{id}/notas-credito', [NotaCreditoController::class, 'index']);
-    Route::post('compras/{id}/notas-credito', [NotaCreditoController::class, 'store']);
-
-    // --- Cuotas de credito de Compras ---
-    Route::get('compras/{id}/cuotas', [CuotaCompraController::class, 'index']);
 
     // --- Cuentas por Pagar (reporte transversal sobre cuota_compra) ---
-    Route::get('cuentas-por-pagar/config', [CuentaPorPagarController::class, 'config']);
-    Route::get('cuentas-por-pagar', [CuentaPorPagarController::class, 'index']);
+    // --- Pagos de compra (1 pago = 1 cuota) ---
+    Route::middleware('permiso:cuentas-por-pagar.ver')->group(function () {
+        Route::get('cuentas-por-pagar/config', [CuentaPorPagarController::class, 'config']);
+        Route::get('cuentas-por-pagar', [CuentaPorPagarController::class, 'index']);
+        Route::post('pagos-compra', [PagoCompraController::class, 'store']);
+        Route::patch('pagos-compra/{id}/anular', [PagoCompraController::class, 'anular']);
+    });
 
     // --- Libro de Compras (reporte transversal: FC + NC) ---
-    Route::get('libro-compra/config', [LibroCompraController::class, 'config']);
-    Route::get('libro-compra', [LibroCompraController::class, 'index']);
+    Route::middleware('permiso:libro-compra.ver')->group(function () {
+        Route::get('libro-compra/config', [LibroCompraController::class, 'config']);
+        Route::get('libro-compra', [LibroCompraController::class, 'index']);
+    });
 
-    // --- Pagos de compra (1 pago = 1 cuota) ---
-    Route::post('pagos-compra', [PagoCompraController::class, 'store']);
-    Route::patch('pagos-compra/{id}/anular', [PagoCompraController::class, 'anular']);
-    
     // --- Plantillas de Ficha Técnica ---
-    Route::get('categoria-atributos/categorias', [CategoriaAtributoController::class, 'categorias']);
-    Route::get('categoria-atributos/config', [CategoriaAtributoController::class, 'config']);
-    Route::apiResource('categoria-atributos', CategoriaAtributoController::class)->except(['show']);
+    Route::middleware('permiso:plantillas-ficha.ver,publicaciones.ver,productos.ver')->group(function () {
+        Route::get('categoria-atributos/categorias', [CategoriaAtributoController::class, 'categorias']);
+        Route::get('categoria-atributos/config', [CategoriaAtributoController::class, 'config']);
+        Route::get('categoria-atributos', [CategoriaAtributoController::class, 'index'])->name('categoria-atributos.index');
+    });
+    Route::apiResource('categoria-atributos', CategoriaAtributoController::class)->except(['index', 'show'])
+        ->middleware('permiso:plantillas-ficha.ver');
 
-	 // --- MÓDULO 6 - ChatBot: información de la tienda ---
-    Route::middleware('permiso:chatbot.gestionar')->group(function () {
-       // --- Reseñas de productos (moderación) ---
+    // --- Reseñas de productos (moderación) ---
+    // Antes estaba anidado dentro del grupo del chatbot y exigía los DOS permisos.
     Route::middleware('permiso:resenas.gestionar')->group(function () {
         Route::get('resenas', [ResenaController::class, 'index']);
         Route::patch('resenas/{id}/estado', [ResenaController::class, 'cambiarEstado'])->whereNumber('id');
         Route::put('resenas/{id}/respuesta', [ResenaController::class, 'responder'])->whereNumber('id');
         Route::delete('resenas/{id}', [ResenaController::class, 'destroy'])->whereNumber('id');
     });
-   
-    Route::get('faq-tienda/config', [FaqTiendaController::class, 'config']);
-    Route::patch('faq-tienda/{id}/estado', [FaqTiendaController::class, 'toggleEstado']);
-    Route::apiResource('faq-tienda', FaqTiendaController::class)->except(['show'])->parameters(['faq-tienda' => 'id']);
+
+	 // --- MÓDULO 6 - ChatBot: información de la tienda ---
+    Route::middleware('permiso:chatbot.gestionar')->group(function () {
+        Route::get('faq-tienda/config', [FaqTiendaController::class, 'config']);
+        Route::patch('faq-tienda/{id}/estado', [FaqTiendaController::class, 'toggleEstado']);
+        Route::apiResource('faq-tienda', FaqTiendaController::class)->except(['show'])->parameters(['faq-tienda' => 'id']);
     });
-	
-	
+
+
 	// ===== Servicio Técnico - Catálogos =====
     Route::middleware('permiso:tipos-dispositivo.ver')->group(function () {
         Route::get('tipos-dispositivo/select', [TipoDispositivoController::class, 'select']);
@@ -1250,8 +1364,14 @@ Route::prefix('admin/cuentas-por-cobrar')->middleware('auth:api')->group(functio
         ->whereNumber('recibo')
         ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
 
-    Route::get('recibos/{recibo}/pdf', [CuentaPorCobrarController::class, 'reciboPdf']);
-    Route::post('recibos/{recibo}/reenviar', [CuentaPorCobrarController::class, 'reenviarRecibo']);
+    // Antes solo pedían sesión: cualquier usuario (incluso un cliente de la
+    // tienda) descargaba o reenviaba el recibo de otro cambiando el número.
+    Route::get('recibos/{recibo}/pdf', [CuentaPorCobrarController::class, 'reciboPdf'])
+        ->whereNumber('recibo')
+        ->middleware('permiso:cuentas-por-cobrar.ver');
+    Route::post('recibos/{recibo}/reenviar', [CuentaPorCobrarController::class, 'reenviarRecibo'])
+        ->whereNumber('recibo')
+        ->middleware(['permiso:cuentas-por-cobrar.cobrar', 'throttle:30,1']);
 
     Route::patch('/recibos/{recibo}/anular', [CuentaPorCobrarController::class, 'anularCobro'])
         ->whereNumber('recibo')
@@ -1436,11 +1556,20 @@ Route::prefix('admin')->middleware('auth:api')->group(function () {
 
 Route::get('publicaciones', [PublicacionWebController::class, 'index']);
 
-Route::apiResource('categorias', categorieController::class);
-Route::post('categorias/{id}/imagen', [categorieController::class, 'subirImagen']);
-Route::delete('categorias/{id}/imagen', [categorieController::class, 'eliminarImagen']);
-
+// Categorías y marcas: la lectura sigue siendo pública (catálogo), pero
+// crear, editar, borrar y subir imágenes exigen sesión del panel y permiso.
+// Antes estas rutas estaban fuera de todo grupo y cualquiera en internet
+// podía modificarlas sin iniciar sesión.
+Route::apiResource('categorias', categorieController::class)->only(['index', 'show']);
+Route::middleware(['auth:api', 'permiso:categorias.ver,categorias.gestionar'])->group(function () {
+    Route::apiResource('categorias', categorieController::class)->except(['index', 'show']);
+    Route::post('categorias/{id}/imagen', [categorieController::class, 'subirImagen']);
+    Route::delete('categorias/{id}/imagen', [categorieController::class, 'eliminarImagen']);
+});
 
 Route::get('marcas/select', [MarcaController::class, 'select']);
-Route::patch('marcas/{id}/estado', [MarcaController::class, 'toggleEstado']);
-Route::apiResource('marcas', MarcaController::class);
+Route::apiResource('marcas', MarcaController::class)->only(['index', 'show']);
+Route::middleware(['auth:api', 'permiso:marcas.ver,marcas.gestionar'])->group(function () {
+    Route::patch('marcas/{id}/estado', [MarcaController::class, 'toggleEstado']);
+    Route::apiResource('marcas', MarcaController::class)->except(['index', 'show']);
+});

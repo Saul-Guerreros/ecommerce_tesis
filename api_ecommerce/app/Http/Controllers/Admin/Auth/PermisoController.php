@@ -59,6 +59,9 @@ class PermisoController extends Controller
         $editables = OpcionesAdmin::codigosEditables();
         $usuario   = auth('api')->user();
 
+        $esAdministrador = $usuario->rol?->rol_descri === 'Administrador';
+        $propios         = $esAdministrador ? [] : ($usuario->rol?->permisos()->pluck('prm_descri')->all() ?? []);
+
         $roles = Rol::whereIn('rol_id', collect($request->cambios)->pluck('rol_id'))
             ->get()
             ->keyBy('rol_id');
@@ -80,6 +83,27 @@ class PermisoController extends Controller
                             'message' => 'No puede quitarle a su propio rol el acceso al panel ni a la pantalla Permisos.',
                         ], 422);
                     }
+                }
+            }
+
+            // Sin escalada de privilegios: quien no es Administrador no puede
+            // tocar su propio rol ni dar a otro un permiso que él no tiene.
+            if (!$esAdministrador) {
+                if ((int) $usuario->usu_rolid === (int) $rol->rol_id) {
+                    return response()->json([
+                        'message' => 'Solo el Administrador puede modificar los permisos de su propio rol.',
+                    ], 422);
+                }
+
+                $actuales  = $rol->permisos()->pluck('prm_descri')->all();
+                $agregados = array_diff($cambio['permisos'], $actuales);
+                $ajenos    = array_values(array_diff($agregados, $propios));
+
+                if ($ajenos !== []) {
+                    return response()->json([
+                        'message' => "No puede asignar al rol \"{$rol->rol_descri}\" permisos que usted no tiene: "
+                            . implode(', ', $ajenos) . '.',
+                    ], 422);
                 }
             }
         }

@@ -102,6 +102,8 @@ class CuponeController extends Controller
      */
     public function store(Request $request)
     {
+        $this->validarCupon($request);
+
         // product_selected , categorie_selected , brand_selected
         $IS_EXIST = Cupone::where("code",$request->code)->first();
         if($IS_EXIST){
@@ -110,21 +112,21 @@ class CuponeController extends Controller
 
         $CUPONE = Cupone::create($request->all());
 
-        foreach ($request->product_selected as $key => $product_selec) {
+        foreach ($request->product_selected ?? [] as $key => $product_selec) {
             CuponeProduct::create([
                 "cupone_id" => $CUPONE->id,
                 "product_id" => $product_selec["id"],
             ]);
         }
 
-        foreach ($request->categorie_selected as $key => $categorie_selec) {
+        foreach ($request->categorie_selected ?? [] as $key => $categorie_selec) {
             CuponeCategorie::create([
                 "cupone_id" => $CUPONE->id,
                 "categorie_id" => $categorie_selec["id"],
             ]);
         }
 
-        foreach ($request->brand_selected as $key => $brand_selec) {
+        foreach ($request->brand_selected ?? [] as $key => $brand_selec) {
             CuponeBrand::create([
                 "cupone_id" => $CUPONE->id,
                 "brand_id" => $brand_selec["id"],
@@ -149,6 +151,8 @@ class CuponeController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        $this->validarCupon($request);
+
         // product_selected , categorie_selected , brand_selected
         $IS_EXIST = Cupone::where("code",$request->code)->where("id","<>",$id)->first();
         if($IS_EXIST){
@@ -170,13 +174,13 @@ class CuponeController extends Controller
             $brand->delete();
         }
 
-        foreach ($request->product_selected as $key => $product_selec) {
+        foreach ($request->product_selected ?? [] as $key => $product_selec) {
             CuponeProduct::create([
                 "cupone_id" => $CUPONE->id,
                 "product_id" => $product_selec["id"],
             ]);
         }
-        foreach ($request->categorie_selected as $key => $categorie_selec) {
+        foreach ($request->categorie_selected ?? [] as $key => $categorie_selec) {
             // FIX: la clave debia ser "categorie_id" (antes decia "product_id" y
             // se perdia el dato porque no esta en $fillable de CuponeCategorie).
             CuponeCategorie::create([
@@ -184,7 +188,7 @@ class CuponeController extends Controller
                 "categorie_id" => $categorie_selec["id"],
             ]);
         }
-        foreach ($request->brand_selected as $key => $brand_selec) {
+        foreach ($request->brand_selected ?? [] as $key => $brand_selec) {
             // FIX: la clave debia ser "brand_id" (antes decia "product_id" y
             // se perdia el dato porque no esta en $fillable de CuponeBrand).
             CuponeBrand::create([
@@ -205,5 +209,31 @@ class CuponeController extends Controller
         $CUPONE->delete();
         //CUANDO HAY UNA COMPRA RELACIONADA CON EL CUPON YA NO SE PUEDE ELIMINAR
         return response()->json(["message" => 200]);
+    }
+
+    /**
+     * Sin esta validación, un formulario vacío llegaba a Cupone::create() y
+     * terminaba en un error 500 en lugar de un 422 con los campos faltantes.
+     */
+    private function validarCupon(Request $request): void
+    {
+        $request->validate([
+            'code'               => ['required', 'string', 'max:50'],
+            'type_discount'      => ['required', 'integer'],
+            'discount'           => ['required', 'numeric', 'gt:0'],
+            'type_count'         => ['required', 'integer'],
+            'num_use'            => ['nullable', 'integer', 'min:0'],
+            'type_cupone'        => ['required', 'integer'],
+            'product_selected'   => ['nullable', 'array'],
+            'categorie_selected' => ['nullable', 'array'],
+            'brand_selected'     => ['nullable', 'array'],
+        ], [
+            'code.required'          => 'El código del cupón es obligatorio.',
+            'type_discount.required' => 'Indicá el tipo de descuento.',
+            'discount.required'      => 'Indicá el valor del descuento.',
+            'discount.gt'            => 'El descuento tiene que ser mayor a cero.',
+            'type_count.required'    => 'Indicá el tipo de uso del cupón.',
+            'type_cupone.required'   => 'Indicá a qué se aplica el cupón.',
+        ]);
     }
 }
