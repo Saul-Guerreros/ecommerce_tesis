@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { AlertModule, ButtonModule, FormModule, ModalModule, SpinnerModule } from '@coreui/angular';
+import { AvisoCajaComponent } from '../../caja/aviso-caja.component';
 import { CobroDetalle, PagoServicio } from '../models/cobro-servicio.model';
 import { CobrosServicioService } from '../service/cobros-servicio.service';
 
@@ -19,7 +20,7 @@ import { CobrosServicioService } from '../service/cobros-servicio.service';
 @Component({
   selector: 'app-registrar-cobro',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ModalModule, ButtonModule, FormModule, AlertModule, SpinnerModule],
+  imports: [CommonModule, ReactiveFormsModule, ModalModule, ButtonModule, FormModule, AlertModule, SpinnerModule, AvisoCajaComponent],
   templateUrl: './registrar-cobro.component.html',
 })
 export class RegistrarCobroComponent implements OnChanges {
@@ -156,5 +157,11 @@ export class RegistrarCobroComponent implements OnChanges {
 
   formatoGs(valor: number): string {
     return new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 }).format(valor ?? 0);
+  }
+
+  /** Mostrador, efectivo y cheque pasan por la caja física (CajaService::presencialServicio). */
+  get cobroPresencial(): boolean {
+    const codigo = this.pago?.metodo?.codigo ?? '';
+    return this.pago?.canal === 'MOSTRADOR' || ['CONTRAENTREGA', 'EFECTIVO', 'CHEQUE'].includes(codigo);
   }
 }

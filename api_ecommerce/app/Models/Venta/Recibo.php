@@ -42,7 +42,7 @@ class Recibo extends Model
     public    $timestamps = false;
 
     protected $fillable = [
-        'rec_numero', 'rec_venid', 'rec_mpaid', 'rec_monto', 'rec_nrotrx',
+        'rec_numero', 'rec_venid', 'rec_apeid', 'rec_mpaid', 'rec_monto', 'rec_nrotrx',
         'rec_banco', 'rec_fecha', 'rec_observ', 'rec_ppaid', 'rec_cpaid','rec_spaid',
         'rec_usuid', 'rec_usucob', 'rec_feccob',
         'rec_estado', 'rec_fecanu', 'rec_anusid', 'rec_motanu',
@@ -52,6 +52,7 @@ class Recibo extends Model
     protected $casts = [
         'rec_id'     => 'integer',
         'rec_venid'  => 'integer',
+        'rec_apeid'  => 'integer',
         'rec_mpaid'  => 'integer',
         'rec_ppaid'  => 'integer',
         'rec_spaid'  => 'integer',
@@ -124,6 +125,11 @@ class Recibo extends Model
     public function factura(): BelongsTo
     {
         return $this->belongsTo(VentaCab::class, 'rec_venid', 'ven_id');
+    }
+
+    public function apertura(): BelongsTo
+    {
+        return $this->belongsTo(AperturaCaja::class, 'rec_apeid', 'ape_id');
     }
 
     public function metodoPago(): BelongsTo

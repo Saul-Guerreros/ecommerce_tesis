@@ -5,6 +5,7 @@ namespace App\Models\Venta;
 use App\Models\Configuracion\Sucursal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Caja extends Model
 {
@@ -24,6 +25,11 @@ class Caja extends Model
         'caj_estado' => 'integer',
         'caj_creado' => 'datetime',
     ];
+
+    public function aperturas(): HasMany
+    {
+        return $this->hasMany(AperturaCaja::class, 'ape_cajid', 'caj_id');
+    }
 
     public function sucursal(): BelongsTo
     {

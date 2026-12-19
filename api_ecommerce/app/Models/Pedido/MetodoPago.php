@@ -21,11 +21,23 @@ class MetodoPago extends Model
     protected $casts = [
         'mpa_requcom' => 'boolean',
         'mpa_estado'  => 'boolean',
+        'mpa_efectv'  => 'boolean',
     ];
 
     public static function porCodigo(string $codigo): self
     {
         return static::where('mpa_codigo', $codigo)->where('mpa_estado', true)->firstOrFail();
+    }
+
+    /**
+     * ¿El método mueve billetes y monedas? Solo ese dinero entra en el
+     * arqueo de caja. Se mira también el código por si mpa_efectv no
+     * quedó marcado en alguna base.
+     */
+    public function esEfectivo(): bool
+    {
+        return (bool) $this->mpa_efectv
+            || in_array($this->mpa_codigo, [self::CONTRAENTREGA, 'EFECTIVO'], true);
     }
 
     public function scopeActivos($query)

@@ -7,6 +7,8 @@
 
   <form [formGroup]="form" (ngSubmit)="cobrar()">
     <c-modal-body>
+      <!-- Cuota cobrada en el local (sin declaración web), en efectivo o con cheque: pasa por la caja física. -->
+      <app-aviso-caja *ngIf="visible"></app-aviso-caja>
 
       <!-- Resumen: sin campo de monto, el cobro es siempre el total del recibo -->
       <div class="border rounded p-3 mb-3 bg-light">

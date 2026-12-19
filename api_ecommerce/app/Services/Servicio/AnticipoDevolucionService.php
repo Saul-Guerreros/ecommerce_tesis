@@ -126,9 +126,14 @@ class AnticipoDevolucionService
 
             $metodo = MetodoPago::porCodigo($d['mpa_codigo']);
 
-            // El efectivo sale de la caja de la sucursal del equipo.
-            if ($metodo->mpa_codigo === MetodoPago::CONTRAENTREGA) {
-                $this->validarSucursal($s, $usuario);
+            // La gestión de caja controla solo ingresos (RF-035): los egresos
+            // de efectivo quedan como trabajo futuro. Una devolución en
+            // efectivo sacaría dinero del cajón sin registro y el arqueo
+            // no cuadraría, así que el dinero se devuelve por transferencia.
+            if ($metodo->esEfectivo()) {
+                throw ValidationException::withMessages([
+                    'mpa_codigo' => 'La devolución en efectivo por caja no está habilitada: registrala por transferencia o billetera.',
+                ]);
             }
 
             if ($metodo->mpa_requcom && blank($d['nro_transaccion'] ?? null)) {

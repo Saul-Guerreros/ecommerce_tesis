@@ -48,6 +48,11 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/creditos-expirar.log'));    
 
+        // Caja virtual: cierra el turno automático del día anterior. El
+        // turno nuevo lo abre el primer cobro web del día.
+        $schedule->command('caja:cerrar-virtual')->dailyAt('00:05')->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/caja-cerrar-virtual.log'));
+
         // Mantenimiento
         $schedule->command('actividad:purgar')->monthlyOn(1, '03:00')->withoutOverlapping();
 
@@ -57,7 +62,6 @@ class Kernel extends ConsoleKernel
         $schedule->command('recomendaciones:entrenar')->dailyAt('03:30')->withoutOverlapping();
 		 // Alertas: cada hora de 07:00 a 20:00 (horario comercial) para reflejar las ventas del día.
          $schedule->command('inventario:alertas')->hourly()->between('07:00', '20:00')->withoutOverlapping();
-         $schedule->command('facturacion:reintentar-nc')->everyTenMinutes()->withoutOverlapping();
          $schedule->command('facturacion:correos')->everyTenMinutes()->withoutOverlapping();
     }
 

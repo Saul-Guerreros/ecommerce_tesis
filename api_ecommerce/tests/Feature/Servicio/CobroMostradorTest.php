@@ -5,6 +5,7 @@ namespace Tests\Feature\Servicio;
 use App\Models\Cliente;
 use App\Models\Compras\TipoComprobante;
 use App\Models\Configuracion\Timbrado;
+use App\Models\Venta\AperturaCaja;
 use App\Models\Venta\Caja;
 use App\Models\Persona;
 use App\Models\Rol;
@@ -34,47 +35,8 @@ use Tests\TestCase;
  *
  *   php artisan test --filter=CobroMostradorTest
  */
-class CobroMostradorTest extends TestCase
+class CobroMostradorTest extends EscenarioMostradorTestCase
 {
-    use DatabaseTransactions;
-
-    /** Cuerpos enviados a POST /facturas. */
-    private array $payloads = [];
-    private bool $rechazarFe = false;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Storage::fake('public');
-        Storage::fake('local');
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
-
-        config(['facturacion.activa' => true, 'facturacion.url' => 'https://facturacion.test.invalid/api']);
-
-        Http::fake(function ($request) {
-            if ($request->method() === 'POST' && str_ends_with($request->url(), '/facturas')) {
-                $this->payloads[] = $request->data();
-
-                return $this->rechazarFe
-                    ? Http::response(['estado' => 'RECHAZADO', 'mensaje' => 'TEST: el documento no cumple el formato.'], 422)
-                    : Http::response([
-                        'estado'   => 'APROBADO',
-                        'cdc'      => str_pad((string) random_int(1, 999999), 44, '0', STR_PAD_LEFT),
-                        'xml'      => base64_encode('<rDE/>'),
-                        'pdf'      => base64_encode('%PDF-TEST'),
-                        'ambiente' => 'test',
-                    ], 201);
-            }
-
-            return Http::response(null, 204);
-        });
-
-        if (!$this->admin()) {
-            $this->markTestSkipped('No hay un usuario Administrador: corré los seeders.');
-        }
-    }
-
     // ---------- Casos ----------
 
     public function test_efectivo_genera_factura_y_cobra_sin_error(): void
@@ -168,167 +130,5 @@ class CobroMostradorTest extends TestCase
         $nombre = end($this->payloads)['cliente']['nombre'];
         $this->assertSame('MANUAL-Mostrador Prueba', $nombre);
         $this->assertStringNotContainsString('  ', $s->cliente->persona->nombre_completo);
-    }
-
-    // ---------- Escenario ----------
-
-    /** Servicio de mostrador LISTO por Gs. 60.000, con un cliente de alta rápida. */
-    private function servicioListo(string $tipoDoc = 'CI', string $documento = '', array $persona = []): SolicitudServicio
-    {
-        $admin = $this->admin();
-        $cfg   = $this->como($admin)->getJson('/api/admin/servicios/solicitudes/mostrador/config')->assertOk()->json();
-        $cfg   = $cfg['data'] ?? $cfg;
-        $suc   = $this->sucursalFacturable($cfg['sucursales'] ?? []);
-
-        $cliente = $this->como($admin)->postJson('/api/admin/servicios/solicitudes/mostrador/clientes', $persona + [
-            'per_tpdid'  => TipoDocumento::where('tpd_codigo', $tipoDoc)->value('tpd_id'),
-            'per_cedula' => $documento ?: (string) random_int(3000000, 5999999),
-            'per_nombr1' => 'MANUAL-Mostrador',
-            'per_apell1' => 'Prueba',
-            'celular'    => '0981' . random_int(100000, 999999),
-        ])->assertSuccessful();
-
-        $tecnico = $this->tecnico($suc);
-
-        $r = $this->como($admin)->post('/api/admin/servicios/solicitudes/mostrador', [
-            'sse_cliid' => $cliente->json('data.cli_id'), 'sse_sucid' => $suc, 'sse_garant' => false,
-            'sse_tdiid' => $cfg['tipos_dispositivo'][0]['tdi_id'], 'sse_marca' => 'TEST', 'sse_modelo' => 'TEST-1',
-            'sse_proble' => 'TEST: no enciende al presionar el botón', 'rse_tecid' => $tecnico->usu_id,
-            'rse_estfis' => 'TEST: buen estado', 'fotos' => [UploadedFile::fake()->image('ingreso.jpg')],
-            'acepta_condiciones' => '1',
-        ], ['Accept' => 'application/json'])->assertSuccessful();
-
-        $s = SolicitudServicio::findOrFail($r->json('data.sse_id'));
-
-        // Atajo: el ciclo técnico (diagnóstico, presupuesto, reparación) no es
-        // lo que se prueba. Una línea de envío equivale al total del servicio.
-        $s->update([
-            'sse_cosenv' => 60000,
-            'sse_total'  => 60000,
-            'sse_etsid'  => EstadoServicio::where('ets_codigo', EstadoServicio::LISTA)->value('ets_id'),
-        ]);
-
-        return $s->fresh();
-    }
-
-    private function tecnico(int $sucId): Usuario
-    {
-        $rol = Rol::firstOrCreate(['rol_descri' => TecnicoService::ROL]);
-
-        $persona = Persona::create([
-            'per_tpdid'  => TipoDocumento::where('tpd_codigo', 'CI')->value('tpd_id'),
-            'per_nombr1' => 'TEST', 'per_apell1' => 'Tecnico',
-            'per_cedula' => (string) random_int(6000000, 6999999), 'per_estado' => 1,
-        ]);
-
-        $usuario = Usuario::create([
-            'usu_perid'  => $persona->per_id,
-            'usu_rolid'  => $rol->rol_id,
-            'usu_login'  => 'test-tecnico-' . uniqid() . '@test.invalid',
-            'usu_passwd' => bcrypt('secret123'),
-            'usu_estado' => Usuario::ESTADO_ACTIVO,
-        ]);
-
-        DB::table('usuario_sucursal')->insert(['uss_usuid' => $usuario->usu_id, 'uss_sucid' => $sucId, 'uss_estado' => 1]);
-
-        return $usuario;
-    }
-
-    // ---------- Atajos HTTP ----------
-
-    /** Emite la factura y, si falla, muestra el mensaje de la API (no solo el código). */
-    private function emitir(SolicitudServicio $s, string $medio): void
-    {
-        $this->conMensaje($this->generar($s, $medio), 'generar factura');
-    }
-
-    private function conMensaje($r, string $paso): void
-    {
-        $this->assertTrue(
-            $r->isSuccessful(),
-            "{$paso} respondió HTTP {$r->status()}: " . ($r->json('message') ?? $r->getContent()),
-        );
-    }
-
-    /**
-     * Sucursal de mostrador que puede emitir: mismas condiciones que
-     * NumeracionVentaService::tomarNumero y FacturaServicioService::resolverCaja
-     * (timbrado de factura activo, vigente, con rango y empresa, y una caja
-     * activa en su punto de expedición). Si no hay ninguna, el test se omite
-     * explicando qué falta, en lugar de fallar con un 409.
-     */
-    private function sucursalFacturable(array $sucursales): int
-    {
-        if (!$sucursales) {
-            $this->markTestSkipped('El administrador no tiene sucursales de mostrador.');
-        }
-
-        $tipo = TipoComprobante::where('tco_codigo', TipoComprobante::CODIGO_FACTURA)->where('tco_estado', 1)->first();
-        if (!$tipo) {
-            $this->markTestSkipped('No hay un tipo de comprobante FACTURA activo.');
-        }
-
-        $hoy      = now()->toDateString();
-        $motivos  = [];
-
-        foreach ($sucursales as $suc) {
-            $id = (int) $suc['suc_id'];
-            // tomarNumero usa el PRIMER timbrado activo por punto de expedición.
-            $tim = Timbrado::where('tim_sucid', $id)->where('tim_tcoid', $tipo->tco_id)
-                ->where('tim_estado', 1)->orderBy('tim_puntexp')->first();
-
-            $falta = match (true) {
-                !$tim                                        => 'sin timbrado de factura activo',
-                $tim->tim_fechin->toDateString() > $hoy      => "timbrado {$tim->tim_numero} aún no vigente",
-                $tim->tim_fechfn->toDateString() < $hoy      => "timbrado {$tim->tim_numero} vencido",
-                $tim->tim_nroact >= $tim->tim_nrofin         => "timbrado {$tim->tim_numero} sin numeración",
-                !$tim->empresa                               => "timbrado {$tim->tim_numero} sin empresa",
-                !Caja::where('caj_sucid', $id)->where('caj_puntexp', $tim->tim_puntexp)->where('caj_estado', 1)->exists()
-                                                             => "sin caja activa en el punto {$tim->tim_puntexp}",
-                default                                      => null,
-            };
-
-            if ($falta === null) {
-                return $id;
-            }
-            $motivos[] = ($suc['suc_nombre'] ?? "#{$id}") . ": {$falta}";
-        }
-
-        $this->markTestSkipped('Ninguna sucursal de mostrador puede emitir facturas → ' . implode('; ', $motivos));
-    }
-
-    private function generar(SolicitudServicio $s, string $medio)
-    {
-        return $this->como($this->admin())->postJson($this->url($s, '/factura/generar'), [
-            'pagos' => [['mpa_codigo' => $medio, 'monto' => 60000]],
-        ]);
-    }
-
-    private function cobrar(SolicitudServicio $s, array $datos = [])
-    {
-        return $this->como($this->admin())->postJson(
-            $this->url($s, '/pagos/' . $this->pagoId($s) . '/cobrar'),
-            $datos + ['monto_verificado' => 60000],
-        );
-    }
-
-    private function pagoId(SolicitudServicio $s): int
-    {
-        return (int) ServicioPago::where('spa_sseid', $s->sse_id)->value('spa_id');
-    }
-
-    private function url(SolicitudServicio $s, string $ruta = ''): string
-    {
-        return "/api/admin/servicios/cobros/{$s->sse_id}{$ruta}";
-    }
-
-    private function admin(): ?Usuario
-    {
-        return Usuario::whereHas('rol', fn ($q) => $q->where('rol_descri', 'Administrador'))->first();
-    }
-
-    private function como(Usuario $u): static
-    {
-        return $this->withHeader('Authorization', 'Bearer ' . auth('api')->login($u));
     }
 }

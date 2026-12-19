@@ -94,6 +94,7 @@
             <option *ngFor="let m of metodos" [value]="m.mpa_codigo">{{ m.mpa_descri }}</option>
           </select>
           <div class="text-danger small" *ngIf="errores['mpa_codigo']">{{ errores['mpa_codigo'] }}</div>
+          <div class="form-text">La devolución en efectivo por caja no está habilitada: se devuelve por transferencia o billetera.</div>
         </div>
         <div class="col-md-6">
           <label cLabel>Monto <span class="text-danger">*</span></label>

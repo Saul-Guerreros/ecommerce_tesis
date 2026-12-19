@@ -120,7 +120,8 @@ import {
   cilTruck,           // Proveedores
   cilWarning,         // Intentos de Sesión
   cilBadge,
-  cilLockLocked
+  cilLockLocked,
+  cilWallet           // Caja
 
 } from '@coreui/icons';
 
@@ -245,7 +246,8 @@ export const iconSubset = {
   cilTruck,
   cilWarning,
   cilBadge,
-  cilLockLocked
+  cilLockLocked,
+  cilWallet
 };
 
 export enum IconSubset {
@@ -311,6 +313,7 @@ export enum IconSubset {
   cilListNumbered = 'cilListNumbered',
   cilLocationPin = 'cilLocationPin',
   cilLockLocked = 'cilLockLocked',
+  cilWallet = 'cilWallet',
   cilMagnifyingGlass = 'cilMagnifyingGlass',
   cilMap = 'cilMap',
   cilMediaPlay = 'cilMediaPlay',

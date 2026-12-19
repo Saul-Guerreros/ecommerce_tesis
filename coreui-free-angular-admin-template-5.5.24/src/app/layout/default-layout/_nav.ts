@@ -110,6 +110,12 @@ export const navItems: INavData[] = [
     url: '/cuentas-por-cobrar',
     iconComponent: { name: 'cil-dollar' }
   },
+  {
+    // Gestión básica de caja: apertura, arqueo y cierre del turno.
+    name: 'Caja',
+    url: '/caja',
+    iconComponent: { name: 'cil-wallet' }
+  },
 
   {
     name: 'Notas de Crédito',

@@ -5,6 +5,7 @@
   </c-modal-header>
 
   <c-modal-body *ngIf="pago">
+    <app-aviso-caja [presencial]="cobroPresencial"></app-aviso-caja>
     <c-alert color="light" class="py-2 small">
       Pago {{ pago.orden }} · {{ pago.tipo === 'ANTICIPO' ? 'Anticipo' : 'Saldo' }} ·
       {{ pago.metodo.descri }} ({{ pago.canal === 'WEB' ? 'web' : 'mostrador' }}) ·

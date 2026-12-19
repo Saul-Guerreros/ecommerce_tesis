@@ -52,6 +52,9 @@ class OpcionesAdmin
                     ['permiso' => 'planes-credito-servicio.gestionar', 'nombre' => 'Planes de crédito de servicio técnico', 'urls' => ['/planes-credito-servicio'], 'fijo' => false],
                     ['permiso' => 'cuentas-por-cobrar.ver', 'nombre' => 'Cuentas a cobrar', 'urls' => ['/cuentas-por-cobrar'], 'fijo' => false],
                     ['permiso' => 'cuentas-por-cobrar.cobrar', 'nombre' => 'Verificar pagos, emitir recibos y registrar / anular cobros', 'urls' => [], 'fijo' => false],
+                    ['permiso' => 'caja.ver', 'nombre' => 'Caja (estado del turno e historial)', 'urls' => ['/caja'], 'fijo' => false],
+                    // Sin turno abierto no se registran cobros presenciales (pedidos, servicio y cuotas).
+                    ['permiso' => 'caja.operar', 'nombre' => 'Abrir, arquear y cerrar la caja', 'urls' => [], 'fijo' => false],
                 ],
             ],
             [

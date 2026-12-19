@@ -12,7 +12,7 @@ class MetodoPagoSeeder extends Seeder
         $metodos = [
             ['mpa_codigo' => 'TRANSFERENCIA',   'mpa_descri' => 'Transferencia Bancaria',       'mpa_requcom' => true],
             ['mpa_codigo' => 'BILLETERA_MOVIL', 'mpa_descri' => 'Billetera Móvil (Tigo Money)', 'mpa_requcom' => true],
-            ['mpa_codigo' => 'CONTRAENTREGA',   'mpa_descri' => 'Efectivo',                     'mpa_requcom' => false],
+            ['mpa_codigo' => 'CONTRAENTREGA',   'mpa_descri' => 'Efectivo',                     'mpa_requcom' => false, 'mpa_efectv' => true],
 
             // mpa_requcom = false: el cheque NO se adjunta como archivo.
             // Su "comprobante" son los datos declarados (banco, CI y

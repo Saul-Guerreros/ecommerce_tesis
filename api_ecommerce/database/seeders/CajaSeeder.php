@@ -23,14 +23,25 @@ class CajaSeeder extends Seeder
             ->get();
 
         foreach ($puntos as $punto) {
-            DB::table('caja')->updateOrInsert(
-                ['caj_sucid' => $punto->tim_sucid, 'caj_puntexp' => $punto->tim_puntexp],
-                [
-                    'caj_descri' => 'Tienda Web ' . $punto->tim_puntexp,
-                    'caj_tipo'   => 2,   // virtual: la venta no pasa por un cajon de efectivo
-                    'caj_estado' => 1,
-                ]
-            );
+            // Solo se crea si falta: una caja existente (por ejemplo la
+            // "Caja mostrador" física de la gestión de caja) conserva su
+            // tipo y su descripción aunque luego tenga timbrado propio.
+            $existe = DB::table('caja')
+                ->where('caj_sucid', $punto->tim_sucid)
+                ->where('caj_puntexp', $punto->tim_puntexp)
+                ->exists();
+
+            if ($existe) {
+                continue;
+            }
+
+            DB::table('caja')->insert([
+                'caj_sucid'   => $punto->tim_sucid,
+                'caj_puntexp' => $punto->tim_puntexp,
+                'caj_descri'  => 'Tienda Web ' . $punto->tim_puntexp,
+                'caj_tipo'    => 2,   // virtual: la venta no pasa por un cajon de efectivo
+                'caj_estado'  => 1,
+            ]);
         }
     }
 }

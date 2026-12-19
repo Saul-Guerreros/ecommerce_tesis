@@ -5,6 +5,7 @@ import { ToastrService } from 'ngx-toastr';
 import {
   AlertModule, ButtonModule, FormModule, ModalModule, SpinnerModule,
 } from '@coreui/angular';
+import { AvisoCajaComponent } from '../../caja/aviso-caja.component';
 
 import {
   CuentaCobrarDetalle, DeclaracionCuota, MetodoPagoOption, ReciboCuota,
@@ -30,7 +31,7 @@ import { CuentasPorCobrarService } from '../service/cuentas-por-cobrar.service';
   standalone: true,
   imports: [
     CommonModule, ReactiveFormsModule, ModalModule, ButtonModule,
-    FormModule, AlertModule, SpinnerModule,
+    FormModule, AlertModule, SpinnerModule, AvisoCajaComponent,
   ],
   templateUrl: './registrar-cobro-cuota.component.html',
 })

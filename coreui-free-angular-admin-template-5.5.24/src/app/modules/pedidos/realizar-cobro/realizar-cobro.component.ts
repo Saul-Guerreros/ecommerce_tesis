@@ -5,6 +5,7 @@ import { ToastrService } from 'ngx-toastr';
 import {
   AlertModule, ButtonModule, FormModule, ModalModule, SpinnerModule,
 } from '@coreui/angular';
+import { AvisoCajaComponent } from '../../caja/aviso-caja.component';
 
 import { FaltanteStock, PagoItem, PedidoDetalle } from '../models/pedido-detalle.model';
 import { PedidosService } from '../service/pedidos.service';
@@ -36,7 +37,7 @@ import { PedidosService } from '../service/pedidos.service';
   standalone: true,
   imports: [
     CommonModule, ReactiveFormsModule, ModalModule, ButtonModule,
-    FormModule, AlertModule, SpinnerModule,
+    FormModule, AlertModule, SpinnerModule, AvisoCajaComponent,
   ],
   templateUrl: './realizar-cobro.component.html',
 })
@@ -228,5 +229,10 @@ export class RealizarCobroComponent implements OnChanges {
 
   formatoGs(valor: number): string {
     return new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 }).format(valor ?? 0);
+  }
+
+  /** Contra entrega (efectivo) y cheque llegan a la caja física (CajaService::presencialPedido). */
+  get cobroPresencial(): boolean {
+    return ['CONTRAENTREGA', 'EFECTIVO', 'CHEQUE'].includes(this.pago?.metodo?.codigo ?? '');
   }
 }

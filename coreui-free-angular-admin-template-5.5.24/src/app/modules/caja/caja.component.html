@@ -1,0 +1,373 @@
+<!-- ================= Mi turno ================= -->
+<c-card class="mb-4">
+  <c-card-header class="d-flex justify-content-between align-items-center">
+    <strong>Mi caja</strong>
+    <button cButton color="secondary" variant="outline" size="sm" (click)="cargarEstado()" [disabled]="cargando">Actualizar</button>
+  </c-card-header>
+
+  <c-card-body>
+    <div class="text-center py-4" *ngIf="cargando"><c-spinner color="primary"></c-spinner></div>
+
+    <!-- Sin turno abierto -->
+    <ng-container *ngIf="!cargando && !apertura">
+      <div class="alert alert-warning py-2 small">
+        No tenés una caja abierta. Mientras no la abras, los cobros presenciales (efectivo, mostrador, contra entrega,
+        cheque y cuotas pagadas en el local) se rechazan. Los pagos web entran solos a la caja virtual del día.
+      </div>
+
+      <ng-container *ngIf="puedeOperar; else sinPermisoOperar">
+        <div *ngIf="cajasDisponibles.length === 0" class="text-muted">
+          No hay cajas físicas libres en tus sucursales.
+        </div>
+
+        <c-row *ngIf="cajasDisponibles.length > 0" class="g-3 align-items-end">
+          <c-col md="4">
+            <label cLabel>Caja *</label>
+            <select cSelect [(ngModel)]="formApertura.caja_id" [class.is-invalid]="erroresApertura['caja_id']">
+              <option [ngValue]="null">Seleccioná…</option>
+              <option *ngFor="let c of cajasDisponibles" [ngValue]="c.caj_id">
+                {{ c.descripcion }} · {{ c.sucursal }} (punto {{ c.punto }})
+              </option>
+            </select>
+            <div class="text-danger small" *ngIf="erroresApertura['caja_id']">{{ erroresApertura['caja_id'][0] }}</div>
+          </c-col>
+          <c-col md="3">
+            <label cLabel>Fondo inicial en efectivo (Gs.) *</label>
+            <input cFormControl type="number" min="0" step="1000" [(ngModel)]="formApertura.monto_inicial"
+                   [class.is-invalid]="erroresApertura['monto_inicial']" />
+            <div class="text-danger small" *ngIf="erroresApertura['monto_inicial']">{{ erroresApertura['monto_inicial'][0] }}</div>
+          </c-col>
+          <c-col md="3">
+            <label cLabel>Observación</label>
+            <input cFormControl maxlength="150" [(ngModel)]="formApertura.observacion" />
+          </c-col>
+          <c-col md="2">
+            <button cButton color="primary" class="w-100" (click)="abrir()" [disabled]="abriendo">
+              <c-spinner size="sm" *ngIf="abriendo"></c-spinner> Abrir caja
+            </button>
+          </c-col>
+        </c-row>
+      </ng-container>
+      <ng-template #sinPermisoOperar>
+        <div class="text-muted">Tu rol puede consultar la caja, pero no abrirla.</div>
+      </ng-template>
+    </ng-container>
+
+    <!-- Turno abierto -->
+    <ng-container *ngIf="!cargando && apertura as a">
+      <div class="d-flex flex-wrap justify-content-between align-items-start mb-3 gap-2">
+        <div>
+          <div class="fs-5 fw-semibold">{{ a.caja?.descripcion }} · {{ a.caja?.sucursal }}</div>
+          <div class="text-muted small">Turno N° {{ a.ape_id }} · abierto el {{ a.abierta_en }} por {{ a.usuario }}</div>
+        </div>
+        <div class="d-flex gap-2" *ngIf="puedeOperar">
+          <button cButton color="info" class="text-white" (click)="abrirArqueo('PARCIAL')">Arqueo parcial</button>
+          <button cButton color="danger" (click)="abrirArqueo('CIERRE')">Cerrar caja</button>
+          <button cButton color="secondary" variant="outline" (click)="verDetalle(a.ape_id)" *ngIf="puedeVer">Ver cobros</button>
+        </div>
+      </div>
+
+      <div class="alert alert-danger py-2 small" *ngIf="a.de_dia_anterior">
+        Este turno se abrió el {{ a.fecha }} y sigue abierto: hacé el arqueo y cerralo antes de seguir cobrando.
+      </div>
+
+      <c-row class="g-3 mb-3" *ngIf="a.resumen as r">
+        <c-col sm="6" lg="3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">Fondo inicial</div>
+            <div class="fs-5 fw-semibold">Gs. {{ formatoGs(r.fondo_inicial) }}</div>
+          </div>
+        </c-col>
+        <c-col sm="6" lg="3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">Efectivo cobrado</div>
+            <div class="fs-5 fw-semibold">Gs. {{ formatoGs(r.efectivo_cobrado) }}</div>
+          </div>
+        </c-col>
+        <c-col sm="6" lg="3">
+          <div class="border border-primary rounded p-3 h-100">
+            <div class="text-muted small">Efectivo esperado en caja</div>
+            <div class="fs-5 fw-semibold text-primary">Gs. {{ formatoGs(r.efectivo_esperado) }}</div>
+          </div>
+        </c-col>
+        <c-col sm="6" lg="3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">Otros medios (QR, transferencia, cheque)</div>
+            <div class="fs-5 fw-semibold">Gs. {{ formatoGs(r.otros_medios) }}</div>
+          </div>
+        </c-col>
+      </c-row>
+
+      <table cTable small *ngIf="a.resumen as r">
+        <thead>
+          <tr><th>Medio de pago</th><th class="text-end">Cobros</th><th class="text-end">Total</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of r.medios">
+            <td>{{ m.metodo }} <c-badge color="success" *ngIf="m.efectivo">efectivo</c-badge></td>
+            <td class="text-end">{{ m.cantidad }}</td>
+            <td class="text-end">Gs. {{ formatoGs(m.total) }}</td>
+          </tr>
+          <tr *ngIf="r.medios.length === 0">
+            <td colspan="3" class="text-center text-muted">Todavía no hay cobros en este turno.</td>
+          </tr>
+        </tbody>
+        <tfoot *ngIf="r.anulados.cantidad > 0">
+          <tr>
+            <td colspan="3" class="small text-muted">
+              {{ r.anulados.cantidad }} cobro(s) anulado(s) por Gs. {{ formatoGs(r.anulados.total) }} (no suman).
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </ng-container>
+  </c-card-body>
+</c-card>
+
+<!-- ================= Historial ================= -->
+<c-card class="mb-4" *ngIf="puedeVer">
+  <c-card-header><strong>Historial de turnos</strong></c-card-header>
+  <c-card-body>
+    <c-row class="g-2 mb-3 align-items-end">
+      <c-col md="2">
+        <label cLabel class="small">Desde</label>
+        <input cFormControl type="date" [(ngModel)]="filtros.desde" />
+      </c-col>
+      <c-col md="2">
+        <label cLabel class="small">Hasta</label>
+        <input cFormControl type="date" [(ngModel)]="filtros.hasta" />
+      </c-col>
+      <c-col md="3">
+        <label cLabel class="small">Caja</label>
+        <select cSelect [(ngModel)]="filtros.caja_id">
+          <option value="">Todas</option>
+          <option *ngFor="let c of cajas" [value]="c.caj_id">{{ c.descripcion }} · {{ c.sucursal }}</option>
+        </select>
+      </c-col>
+      <c-col md="2">
+        <label cLabel class="small">Estado</label>
+        <select cSelect [(ngModel)]="filtros.estado">
+          <option value="">Todos</option>
+          <option value="1">Abierta</option>
+          <option value="2">Cerrada</option>
+        </select>
+      </c-col>
+      <c-col md="3" class="d-flex gap-2">
+        <button cButton color="primary" (click)="buscar()">Buscar</button>
+        <button cButton color="secondary" variant="outline" (click)="limpiarFiltros()">Limpiar</button>
+      </c-col>
+    </c-row>
+
+    <div class="text-center py-4" *ngIf="cargandoHistorial"><c-spinner color="primary"></c-spinner></div>
+
+    <div class="table-responsive" *ngIf="!cargandoHistorial">
+      <table cTable striped hover small>
+        <thead>
+          <tr>
+            <th>N°</th><th>Fecha</th><th>Caja</th><th>Usuario</th>
+            <th class="text-end">Fondo</th><th class="text-end">Cobrado</th>
+            <th class="text-center">Estado</th><th>Cierre</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let h of historial">
+            <td>{{ h.ape_id }}</td>
+            <td>{{ h.fecha }}</td>
+            <td>
+              {{ h.caja?.descripcion }} <span class="text-muted small">· {{ h.caja?.sucursal }}</span>
+              <c-badge color="info" class="ms-1" *ngIf="h.automatica">automática</c-badge>
+            </td>
+            <td>{{ h.usuario }}</td>
+            <td class="text-end">{{ formatoGs(h.fondo_inicial) }}</td>
+            <td class="text-end">{{ formatoGs(h.total_cobrado) }}</td>
+            <td class="text-center">
+              <c-badge [color]="h.estado === 'ABIERTA' ? 'primary' : 'secondary'">{{ h.estado === 'ABIERTA' ? 'Abierta' : 'Cerrada' }}</c-badge>
+            </td>
+            <td>
+              <c-badge *ngIf="h.cierre" [color]="colorDiferencia(h.cierre.diferencia)">{{ textoDiferencia(h.cierre.diferencia) }}</c-badge>
+            </td>
+            <td class="text-end">
+              <button cButton size="sm" color="info" class="text-white" (click)="verDetalle(h.ape_id)">Ver</button>
+            </td>
+          </tr>
+          <tr *ngIf="historial.length === 0">
+            <td colspan="9" class="text-center text-muted">No hay turnos para los filtros elegidos.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center" *ngIf="paginas > 1">
+      <span class="small text-muted">{{ totalHistorial }} turnos</span>
+      <div class="btn-group">
+        <button cButton size="sm" color="secondary" variant="outline" *ngFor="let p of paginasLista()"
+                [active]="p === filtros.page" (click)="buscar(p)">{{ p }}</button>
+      </div>
+    </div>
+  </c-card-body>
+</c-card>
+
+<!-- ================= Modal arqueo / cierre ================= -->
+<c-modal [visible]="modalArqueo" (visibleChange)="modalArqueo = $event" backdrop="static" size="lg">
+  <c-modal-header>
+    <h5 cModalTitle>{{ modo === 'CIERRE' ? 'Cerrar caja' : 'Arqueo parcial' }} — turno N° {{ arqueoDe?.ape_id }}</h5>
+  </c-modal-header>
+  <c-modal-body>
+    <p class="small text-muted mb-3" *ngIf="modo === 'CIERRE'">
+      Contá el efectivo del cajón. Al cerrar se guarda el arqueo de cierre y el turno no recibe más cobros.
+    </p>
+
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" id="porDen" [(ngModel)]="porDenominacion" />
+      <label class="form-check-label" for="porDen">Contar por billetes y monedas</label>
+    </div>
+
+    <div *ngIf="!porDenominacion" class="mb-3">
+      <label cLabel>Efectivo contado (Gs.) *</label>
+      <input cFormControl type="number" min="0" step="1000" [(ngModel)]="montoContado"
+             [class.is-invalid]="erroresArqueo['monto_contado']" />
+      <div class="text-danger small" *ngIf="erroresArqueo['monto_contado']">{{ erroresArqueo['monto_contado'][0] }}</div>
+    </div>
+
+    <table cTable small *ngIf="porDenominacion">
+      <thead><tr><th>Denominación</th><th style="width: 140px">Cantidad</th><th class="text-end">Subtotal</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let d of denominaciones">
+          <td>{{ d.tipo === 1 ? 'Billete' : 'Moneda' }} de Gs. {{ formatoGs(d.valor) }}</td>
+          <td><input cFormControl sizing="sm" type="number" min="0" step="1" [(ngModel)]="cantidades[d.den_id]" /></td>
+          <td class="text-end">{{ formatoGs(d.valor * (cantidades[d.den_id] || 0)) }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="text-danger small" *ngIf="erroresArqueo['denominaciones']">{{ erroresArqueo['denominaciones'][0] }}</div>
+
+    <div class="d-flex flex-wrap gap-4 border rounded p-2 mb-3">
+      <div><span class="text-muted small">Esperado</span><div class="fw-semibold">Gs. {{ formatoGs(esperado) }}</div></div>
+      <div><span class="text-muted small">Contado</span><div class="fw-semibold">Gs. {{ formatoGs(contado) }}</div></div>
+      <div>
+        <span class="text-muted small">Diferencia</span>
+        <div><c-badge [color]="colorDiferencia(diferencia)">{{ textoDiferencia(diferencia) }}</c-badge></div>
+      </div>
+    </div>
+
+    <ng-container *ngIf="mediosDeclarados.length > 0">
+      <div class="fw-semibold small mb-1">Otros medios (control informativo, no afecta la diferencia)</div>
+      <table cTable small>
+        <thead><tr><th>Medio</th><th class="text-end">Registrado</th><th style="width: 180px">Según comprobantes</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let m of mediosDeclarados">
+            <td>{{ m.metodo }}</td>
+            <td class="text-end">{{ formatoGs(m.registrado) }}</td>
+            <td><input cFormControl sizing="sm" type="number" min="0" [(ngModel)]="m.monto" /></td>
+          </tr>
+        </tbody>
+      </table>
+    </ng-container>
+
+    <div class="mb-2">
+      <label cLabel>Observación {{ hayDiferencia ? '*' : '' }}</label>
+      <textarea cFormControl rows="2" maxlength="150" [(ngModel)]="observacionArqueo"
+                [class.is-invalid]="erroresArqueo['observacion'] || (hayDiferencia && !observacionArqueo.trim())"></textarea>
+      <div class="small text-danger" *ngIf="hayDiferencia && !observacionArqueo.trim()">Explicá el motivo de la diferencia.</div>
+      <div class="text-danger small" *ngIf="erroresArqueo['observacion']">{{ erroresArqueo['observacion'][0] }}</div>
+      <div class="text-danger small" *ngIf="erroresArqueo['caja']">{{ erroresArqueo['caja'][0] }}</div>
+    </div>
+  </c-modal-body>
+  <c-modal-footer>
+    <button cButton color="secondary" (click)="modalArqueo = false">Cancelar</button>
+    <button cButton [color]="modo === 'CIERRE' ? 'danger' : 'primary'" (click)="enviarArqueo()" [disabled]="!puedeEnviarArqueo">
+      <c-spinner size="sm" *ngIf="enviandoArqueo"></c-spinner>
+      {{ modo === 'CIERRE' ? 'Cerrar caja' : 'Registrar arqueo' }}
+    </button>
+  </c-modal-footer>
+</c-modal>
+
+<!-- ================= Modal detalle del turno ================= -->
+<c-modal [visible]="modalDetalle" (visibleChange)="modalDetalle = $event" size="xl" scrollable>
+  <c-modal-header>
+    <h5 cModalTitle>Turno N° {{ detalle?.ape_id }} — {{ detalle?.caja?.descripcion }} · {{ detalle?.caja?.sucursal }}</h5>
+  </c-modal-header>
+  <c-modal-body>
+    <div class="text-center py-4" *ngIf="cargandoDetalle"><c-spinner color="primary"></c-spinner></div>
+
+    <ng-container *ngIf="!cargandoDetalle && detalle as d">
+      <div class="small text-muted mb-2">
+        Abierto el {{ d.abierta_en }} por {{ d.usuario }}
+        <span *ngIf="d.cierre"> · cerrado el {{ d.cierre.fecha }} por {{ d.cierre.usuario }}</span>
+        <span *ngIf="d.observacion"> · {{ d.observacion }}</span>
+      </div>
+
+      <c-row class="g-2 mb-3">
+        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Fondo inicial</div>Gs. {{ formatoGs(d.resumen.fondo_inicial) }}</div></c-col>
+        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Efectivo esperado</div>Gs. {{ formatoGs(d.resumen.efectivo_esperado) }}</div></c-col>
+        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Otros medios</div>Gs. {{ formatoGs(d.resumen.otros_medios) }}</div></c-col>
+        <c-col sm="6" lg="3">
+          <div class="border rounded p-2">
+            <div class="small text-muted">Cierre</div>
+            <c-badge *ngIf="d.cierre; else sinCierre" [color]="colorDiferencia(d.cierre.diferencia)">{{ textoDiferencia(d.cierre.diferencia) }}</c-badge>
+            <ng-template #sinCierre><c-badge color="primary">Abierta</c-badge></ng-template>
+          </div>
+        </c-col>
+      </c-row>
+
+      <div class="fw-semibold mb-1">Cobros del turno</div>
+      <div class="table-responsive mb-3">
+        <table cTable small striped>
+          <thead>
+            <tr><th>Fecha</th><th>Origen</th><th>Factura</th><th>Medio</th><th class="text-end">Monto</th><th>Cobró</th><th>Estado</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of d.recibos" [class.text-muted]="r.estado === 0">
+              <td>{{ r.cobrado_en }}</td>
+              <td>{{ r.origen }} <span class="small">{{ r.referencia }}</span></td>
+              <td>{{ r.factura }}</td>
+              <td>{{ r.metodo }}</td>
+              <td class="text-end" [class.text-decoration-line-through]="r.estado === 0">{{ formatoGs(r.monto) }}</td>
+              <td class="small">{{ r.cobrado_por }}</td>
+              <td>
+                <c-badge *ngIf="r.estado !== 0" color="success">Activo</c-badge>
+                <c-badge *ngIf="r.estado === 0" color="secondary" [title]="r.motivo_anulacion || ''">
+                  Anulado{{ r.anulado_post_cierre ? ' después del cierre' : '' }}
+                </c-badge>
+              </td>
+            </tr>
+            <tr *ngIf="d.recibos.length === 0"><td colspan="7" class="text-center text-muted">Sin cobros.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="fw-semibold mb-1">Arqueos</div>
+      <table cTable small>
+        <thead>
+          <tr><th>Fecha</th><th>Tipo</th><th>Usuario</th><th class="text-end">Esperado</th><th class="text-end">Contado</th><th>Diferencia</th><th>Observación</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let a of d.arqueos">
+            <td>{{ a.fecha }}</td>
+            <td>{{ a.tipo === 'CIERRE' ? 'Cierre' : 'Parcial' }}</td>
+            <td>{{ a.usuario }}</td>
+            <td class="text-end">{{ formatoGs(a.esperado) }}</td>
+            <td class="text-end">
+              {{ formatoGs(a.contado) }}
+              <div class="small text-muted" *ngIf="a.denominaciones.length">
+                <span *ngFor="let x of a.denominaciones; let ultimo = last">{{ x.cantidad }}×{{ formatoGs(x.valor) }}{{ ultimo ? '' : ', ' }}</span>
+              </div>
+            </td>
+            <td><c-badge [color]="colorDiferencia(a.diferencia)">{{ textoDiferencia(a.diferencia) }}</c-badge></td>
+            <td class="small">{{ a.observacion }}</td>
+          </tr>
+          <tr *ngIf="d.arqueos.length === 0"><td colspan="7" class="text-center text-muted">Sin arqueos.</td></tr>
+        </tbody>
+      </table>
+    </ng-container>
+  </c-modal-body>
+  <c-modal-footer>
+    <button cButton color="danger" variant="outline" class="me-auto"
+            *ngIf="detalle && detalle.estado === 'ABIERTA' && !detalle.automatica && puedeOperar && detalle.ape_id !== apertura?.ape_id"
+            (click)="cerrarDesdeDetalle()">
+      Cerrar este turno (administrador)
+    </button>
+    <button cButton color="secondary" variant="outline" (click)="imprimir()" [disabled]="!detalle">Imprimir reporte</button>
+    <button cButton color="secondary" (click)="modalDetalle = false">Cerrar</button>
+  </c-modal-footer>
+</c-modal>

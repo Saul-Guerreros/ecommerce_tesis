@@ -43,7 +43,11 @@ export class DevolucionServicioComponent implements OnInit {
 
   ngOnInit(): void {
     this.service.config().subscribe({
-      next: (res) => (this.metodos = res.data.metodos.filter((m) => MEDIOS_MOSTRADOR.includes(m.mpa_codigo))),
+      // Sin efectivo: la caja controla solo ingresos y los egresos quedan como
+      // trabajo futuro (el backend también lo rechaza).
+      next: (res) => (this.metodos = res.data.metodos.filter(
+        (m) => MEDIOS_MOSTRADOR.includes(m.mpa_codigo) && !['CONTRAENTREGA', 'EFECTIVO'].includes(m.mpa_codigo),
+      )),
     });
   }
 

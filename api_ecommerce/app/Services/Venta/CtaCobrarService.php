@@ -2,6 +2,7 @@
 
 namespace App\Services\Venta;
 
+use App\Models\Pedido\MetodoPago;
 use App\Models\Usuario;
 use App\Models\Venta\CtaCobrar;
 use App\Models\Venta\CuotaPago;
@@ -43,6 +44,7 @@ class CtaCobrarService
     public function __construct(
         private CuotaPagoService $pagos,
         private NumeracionReciboService $numeracion,
+        private CajaService $caja,
     ) {
     }
 
@@ -201,6 +203,13 @@ class CtaCobrarService
                     $this->pagos->confirmar($declarado, $usuario);
                 }
             }
+
+            // Gestión de caja: el cobro de la cuota queda en el turno.
+            $this->caja->asignarCobro(
+                $recibo,
+                CajaService::presencialCuota($recibo, MetodoPago::find($datos['rec_mpaid'])),
+                $usuario,
+            );
 
             $this->actualizarEstadoFactura($factura);
 

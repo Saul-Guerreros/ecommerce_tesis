@@ -307,6 +307,14 @@ export const routes: Routes = [
       },
 
       {
+        // Gestión básica de caja (RF-035). 'operar' sin 'ver' también entra:
+        // es la pantalla donde se abre y se cierra el turno.
+        path: 'caja',
+        loadComponent: () => import('./modules/caja/caja.component').then(m => m.CajaComponent),
+        canActivate: [permissionGuard('caja.ver', 'caja.operar')],
+        data: { title: 'Caja' },
+      },
+      {
         path: 'cuentas-por-cobrar',
         loadChildren: () => import('./modules/cuentas-por-cobrar/cuentas-por-cobrar.module').then(m => m.CuentasPorCobrarModule),
         canActivate: [permissionGuard('cuentas-por-cobrar.ver')],

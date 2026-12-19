@@ -22,6 +22,8 @@ class CobroVentaService
 {
     private const TOLERANCIA = 0.01;
 
+    public function __construct(private CajaService $caja) {}
+
     /**
      * @param array{monto_verificado: float, nro_transaccion: ?string, banco: ?string,
      *              fecha_pago: ?string, observacion: ?string} $datos
@@ -69,9 +71,31 @@ class CobroVentaService
             'rec_feccob' => now(),
         ]);
 
+        // Gestión de caja: el cobro queda en el turno que corresponde, en
+        // esta misma transacción. Sin caja abierta, un cobro presencial no
+        // se registra.
+        $this->asignarCaja($cobro, $pago, $usuario);
+
         $this->actualizarEstadoFactura($factura);
 
         return $cobro;
+    }
+
+    private function asignarCaja(Recibo $cobro, PedidoPago|ServicioPago $pago, Usuario $usuario): void
+    {
+        $metodo = $pago->metodoPago;
+
+        if ($pago instanceof ServicioPago) {
+            $presencial = CajaService::presencialServicio($pago, $metodo);
+            // El dinero entra en la sucursal donde está el equipo.
+            $sucursal = $presencial ? $pago->solicitud?->sse_sucid : null;
+
+            $this->caja->asignarCobro($cobro, $presencial, $usuario, $sucursal ? (int) $sucursal : null);
+
+            return;
+        }
+
+        $this->caja->asignarCobro($cobro, CajaService::presencialPedido($metodo), $usuario);
     }
 
     /**

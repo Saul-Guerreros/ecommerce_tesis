@@ -3,6 +3,7 @@
 namespace App\Services\Venta;
 
 use App\Mail\ReciboCuotasMail;
+use App\Models\Venta\Caja;
 use App\Models\Venta\Recibo;
 use App\Models\Venta\VentaCab;
 use App\Services\Credito\ComposicionCuotaService;
@@ -217,15 +218,20 @@ class ReciboEnvioService
     /**
      * A qué caja entró el pago.
      *
-     * Mientras no exista la tabla de caja se deduce del origen: lo que el
-     * cliente declara en la web entra a la caja virtual; lo cobrado en el
-     * mostrador, a la presencial. El cheque se entrega en la sucursal, así
-     * que cuenta como presencial.
-     *
-     * TODO: cuando exista la caja, leer caj_tipo (1 física, 2 virtual).
+     * Con la gestión de caja, el recibo guarda su turno (rec_apeid) y la
+     * caja dice si es física o virtual. Los recibos anteriores a la caja no
+     * tienen turno: para ellos se mantiene la deducción por origen (lo
+     * declarado en la web entra a la caja virtual; lo cobrado en el
+     * mostrador y el cheque, a la presencial).
      */
     private function cajaDeEntrada(Recibo $recibo, ?string $codigoMetodo): string
     {
+        $tipo = $recibo->rec_apeid ? $recibo->apertura?->caja?->caj_tipo : null;
+
+        if ($tipo !== null) {
+            return $tipo === Caja::TIPO_VIRTUAL ? 'Caja virtual' : 'Caja presencial';
+        }
+
         $esCheque = strtoupper((string) $codigoMetodo) === 'CHEQUE';
 
         return ($recibo->rec_cpaid !== null && !$esCheque)

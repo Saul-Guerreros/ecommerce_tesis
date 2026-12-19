@@ -126,6 +126,7 @@ use App\Http\Controllers\Admin\Credito\PlanCuotaServicioController;
 
 use App\Http\Controllers\Credito\CheckoutCreditoController;
 
+use App\Http\Controllers\Admin\Venta\CajaController;
 use App\Http\Controllers\Admin\Venta\CuentaPorCobrarController;
 
 use App\Http\Controllers\Credito\MisCuotasController;
@@ -1386,6 +1387,39 @@ Route::prefix('admin/cuentas-por-cobrar')->middleware('auth:api')->group(functio
     Route::get('/{venta}', [CuentaPorCobrarController::class, 'show'])
         ->whereNumber('venta')
         ->middleware('permiso:cuentas-por-cobrar.ver');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Gestión básica de caja (RF-035)
+|--------------------------------------------------------------------------
+|
+| Apertura, arqueo y cierre del turno. Los cobros no se registran acá:
+| entran solos al turno cuando se confirman en pedidos, servicio técnico o
+| cuentas a cobrar. 'ver' alcanza para el estado y el historial; abrir,
+| arquear y cerrar exigen 'operar'.
+*/
+Route::prefix('admin/caja')->middleware('auth:api')->group(function () {
+    Route::get('/estado', [CajaController::class, 'estado'])
+        ->middleware('permiso:caja.ver,caja.operar');
+
+    Route::get('/aperturas', [CajaController::class, 'index'])
+        ->middleware('permiso:caja.ver');
+
+    Route::get('/aperturas/{id}', [CajaController::class, 'show'])
+        ->whereNumber('id')
+        ->middleware('permiso:caja.ver');
+
+    Route::post('/abrir', [CajaController::class, 'abrir'])
+        ->middleware(['permiso:caja.operar', 'throttle:30,1']);
+
+    Route::post('/aperturas/{id}/arqueo', [CajaController::class, 'arquear'])
+        ->whereNumber('id')
+        ->middleware(['permiso:caja.operar', 'throttle:30,1']);
+
+    Route::post('/aperturas/{id}/cerrar', [CajaController::class, 'cerrar'])
+        ->whereNumber('id')
+        ->middleware(['permiso:caja.operar', 'throttle:30,1']);
 });
 
 /*
