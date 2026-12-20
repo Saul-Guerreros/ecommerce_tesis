@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import {
-  BadgeModule, ButtonModule, CardModule, FormModule, GridModule, ModalModule, SpinnerModule, TableModule,
+  AlertModule, BadgeModule, ButtonModule, CardModule, FormModule, GridModule, ModalModule, SpinnerModule, TableModule,
 } from '@coreui/angular';
 import { AuthService } from '../../auth/services/auth.service';
 import {
@@ -27,7 +27,7 @@ type ModoArqueo = 'PARCIAL' | 'CIERRE';
   standalone: true,
   imports: [
     CommonModule, FormsModule, RouterModule, CardModule, TableModule, ButtonModule, BadgeModule,
-    SpinnerModule, FormModule, ModalModule, GridModule,
+    SpinnerModule, FormModule, ModalModule, GridModule, AlertModule,
   ],
   templateUrl: './caja.component.html',
 })
@@ -281,6 +281,8 @@ export class CajaComponent implements OnInit {
     const esc = (v: string | null | undefined) =>
       String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
+    const alCierre = d.resumen.al_cierre ? ' al cierre' : '';
+    const post = d.resumen.anulados_post_cierre;
     const filasMedios = d.resumen.medios
       .map((m) => `<tr><td>${esc(m.metodo)}${m.efectivo ? ' (efectivo)' : ''}</td><td class="n">${m.cantidad}</td><td class="n">${gs(m.total)}</td></tr>`)
       .join('');
@@ -304,10 +306,11 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:4p
 ${d.cierre ? `<div>Cerrada: ${esc(d.cierre.fecha)} por ${esc(d.cierre.usuario)}</div>` : ''}
 <h2>Resumen</h2><table class="kpi"><tr><td>Fondo inicial</td><td class="n">${gs(d.resumen.fondo_inicial)}</td></tr>
 <tr><td>Efectivo cobrado</td><td class="n">${gs(d.resumen.efectivo_cobrado)}</td></tr>
-<tr><td><b>Efectivo esperado</b></td><td class="n"><b>${gs(d.resumen.efectivo_esperado)}</b></td></tr>
-<tr><td>Otros medios</td><td class="n">${gs(d.resumen.otros_medios)}</td></tr>
+<tr><td><b>Efectivo esperado${alCierre}</b></td><td class="n"><b>${gs(d.resumen.efectivo_esperado)}</b></td></tr>
+<tr><td>Otros medios${alCierre}</td><td class="n">${gs(d.resumen.otros_medios)}</td></tr>
 ${d.cierre ? `<tr><td>Efectivo declarado al cierre</td><td class="n">${gs(d.cierre.declarado)}</td></tr>
 <tr><td><b>Diferencia de cierre</b></td><td class="n"><b>${gs(d.cierre.diferencia)}</b></td></tr>` : ''}</table>
+${post?.cantidad ? `<p><i>${post.cantidad} cobro(s) por Gs. ${gs(post.total)} se anularon después del cierre; los montos son los del cierre.</i></p>` : ''}
 <h2>Por medio de pago</h2><table><tr><th>Medio</th><th class="n">Cobros</th><th class="n">Total Gs.</th></tr>${filasMedios || '<tr><td colspan="3">Sin cobros</td></tr>'}</table>
 <h2>Cobros del turno</h2><table><tr><th>Fecha</th><th>Origen</th><th>Factura</th><th>Medio</th><th class="n">Monto Gs.</th><th>Estado</th></tr>${filasRecibos || '<tr><td colspan="6">Sin cobros</td></tr>'}</table>
 <h2>Arqueos</h2><table><tr><th>Fecha</th><th>Tipo</th><th>Usuario</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Diferencia</th><th>Observación</th></tr>${filasArqueos || '<tr><td colspan="7">Sin arqueos</td></tr>'}</table>

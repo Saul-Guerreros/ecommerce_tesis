@@ -24,6 +24,10 @@ export interface ResumenCaja {
   total_cobrado: number;
   cantidad_cobros: number;
   anulados: { cantidad: number; total: number };
+  /** true en un turno cerrado: los montos son los del momento del cierre. */
+  al_cierre?: boolean;
+  /** Cobros anulados después del cierre (no modifican el cierre). */
+  anulados_post_cierre?: { cantidad: number; total: number };
   medios: MedioResumen[];
 }
 

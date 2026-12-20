@@ -299,8 +299,8 @@
 
       <c-row class="g-2 mb-3">
         <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Fondo inicial</div>Gs. {{ formatoGs(d.resumen.fondo_inicial) }}</div></c-col>
-        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Efectivo esperado</div>Gs. {{ formatoGs(d.resumen.efectivo_esperado) }}</div></c-col>
-        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Otros medios</div>Gs. {{ formatoGs(d.resumen.otros_medios) }}</div></c-col>
+        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Efectivo esperado{{ d.resumen.al_cierre ? ' al cierre' : '' }}</div>Gs. {{ formatoGs(d.resumen.efectivo_esperado) }}</div></c-col>
+        <c-col sm="6" lg="3"><div class="border rounded p-2"><div class="small text-muted">Otros medios{{ d.resumen.al_cierre ? ' al cierre' : '' }}</div>Gs. {{ formatoGs(d.resumen.otros_medios) }}</div></c-col>
         <c-col sm="6" lg="3">
           <div class="border rounded p-2">
             <div class="small text-muted">Cierre</div>
@@ -309,6 +309,11 @@
           </div>
         </c-col>
       </c-row>
+
+      <c-alert color="warning" class="py-2 small" *ngIf="d.resumen.anulados_post_cierre?.cantidad">
+        {{ d.resumen.anulados_post_cierre!.cantidad }} cobro(s) por Gs. {{ formatoGs(d.resumen.anulados_post_cierre!.total) }}
+        se anularon después del cierre. Los montos de arriba son los del cierre; la anulación no lo modifica.
+      </c-alert>
 
       <div class="fw-semibold mb-1">Cobros del turno</div>
       <div class="table-responsive mb-3">

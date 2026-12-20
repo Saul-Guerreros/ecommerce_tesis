@@ -49,6 +49,12 @@ abstract class EscenarioMostradorTestCase extends TestCase
     {
         parent::setUp();
 
+        // El mostrador no recibe equipos los domingos: sin esto la suite
+        // falla cada domingo. Se corre en el día hábil siguiente, a media mañana.
+        if (now()->isSunday()) {
+            $this->travelTo(now()->addDay()->setTime(10, 0));
+        }
+
         Storage::fake('public');
         Storage::fake('local');
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);

@@ -74,9 +74,15 @@ class CajaController extends Controller
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
+        // Turno cerrado: total «al cierre» (incluye lo anulado después del
+        // cierre), igual que el resumen del detalle.
         $cobrado = Recibo::selectRaw('COALESCE(SUM(rec_monto), 0)')
             ->whereColumn('rec_apeid', 'apertura_caja.ape_id')
-            ->where('rec_estado', Recibo::ESTADO_ACTIVO);
+            ->where(fn ($q) => $q->where('rec_estado', Recibo::ESTADO_ACTIVO)
+                ->orWhere(fn ($a) => $a->where('rec_estado', Recibo::ESTADO_ANULADO)
+                    ->whereExists(fn ($c) => $c->selectRaw('1')->from('cierre_caja')
+                        ->whereColumn('cierre_caja.cie_apeid', 'apertura_caja.ape_id')
+                        ->whereColumn('recibo.rec_fecanu', '>=', 'cierre_caja.cie_creado'))));
 
         $pagina = AperturaCaja::query()
             ->select('apertura_caja.*')

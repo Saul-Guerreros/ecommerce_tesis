@@ -167,7 +167,17 @@ class CajaServicioTest extends EscenarioMostradorTestCase
 
         $detalle = $this->como($this->admin())->getJson("/api/admin/caja/aperturas/{$apertura['ape_id']}")->assertOk()->json('data');
         $this->assertTrue($detalle['recibos'][0]['anulado_post_cierre']);
-        $this->assertEquals(0, $detalle['resumen']['efectivo_cobrado']);
+
+        // El resumen de un turno cerrado es el del cierre: coincide con lo guardado.
+        $this->assertTrue($detalle['resumen']['al_cierre']);
+        $this->assertEquals(60000, $detalle['resumen']['efectivo_cobrado']);
+        $this->assertEquals(60000, $detalle['resumen']['efectivo_esperado']);
+        $this->assertEquals(['cantidad' => 1, 'total' => 60000], $detalle['resumen']['anulados_post_cierre']);
+        $this->assertEquals(0, $detalle['resumen']['anulados']['cantidad']);
+
+        $fila = collect($this->como($this->admin())->getJson('/api/admin/caja/aperturas')->assertOk()->json('data'))
+            ->firstWhere('ape_id', $apertura['ape_id']);
+        $this->assertEquals(60000, $fila['total_cobrado']);
     }
 
     public function test_solo_quien_abrio_o_un_administrador_cierra_el_turno(): void

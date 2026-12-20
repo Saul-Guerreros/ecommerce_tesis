@@ -289,10 +289,17 @@ class CajaService
      *               anulados: array{cantidad: int, total: float},
      *               medios: array<int, array{mpa_id: ?int, metodo: string, efectivo: bool, cantidad: int, total: float}>}
      */
+    /**
+     * Resumen del turno. Si el turno está cerrado se calcula «al cierre»:
+     * cuenta también los recibos anulados después del cierre, porque en ese
+     * momento estaban activos. Así las tarjetas coinciden con el cierre
+     * guardado, y esas anulaciones se informan aparte.
+     */
     public function resumen(AperturaCaja $apertura): array
     {
-        $porMedio = Recibo::where('rec_apeid', $apertura->ape_id)
-            ->where('rec_estado', Recibo::ESTADO_ACTIVO)
+        $cerradaEn = $apertura->estaAbierta() ? null : $apertura->loadMissing('cierre')->cierre?->cie_creado;
+
+        $porMedio = $this->recibosAlCierre(Recibo::where('rec_apeid', $apertura->ape_id), $cerradaEn)
             ->selectRaw('rec_mpaid, COUNT(*) AS cantidad, COALESCE(SUM(rec_monto), 0) AS total')
             ->groupBy('rec_mpaid')
             ->get();
@@ -318,7 +325,15 @@ class CajaService
         $anulados = Recibo::where('rec_apeid', $apertura->ape_id)
             ->where('rec_estado', Recibo::ESTADO_ANULADO)
             ->selectRaw('COUNT(*) AS cantidad, COALESCE(SUM(rec_monto), 0) AS total')
+            ->when($cerradaEn, fn ($q) => $q->selectRaw(
+                'COUNT(*) FILTER (WHERE rec_fecanu >= ?) AS cant_post, '
+                . 'COALESCE(SUM(rec_monto) FILTER (WHERE rec_fecanu >= ?), 0) AS total_post',
+                [$cerradaEn, $cerradaEn]
+            ))
             ->first();
+
+        $cantPost  = (int) ($anulados->cant_post ?? 0);
+        $totalPost = round((float) ($anulados->total_post ?? 0), 2);
 
         return [
             'fondo_inicial'     => $fondo,
@@ -327,12 +342,31 @@ class CajaService
             'otros_medios'      => round($total - $efectivo, 2),
             'total_cobrado'     => $total,
             'cantidad_cobros'   => (int) $medios->sum('cantidad'),
+            // Anulados antes del cierre (o en el turno abierto).
             'anulados'          => [
-                'cantidad' => (int) ($anulados->cantidad ?? 0),
-                'total'    => round((float) ($anulados->total ?? 0), 2),
+                'cantidad' => (int) ($anulados->cantidad ?? 0) - $cantPost,
+                'total'    => round((float) ($anulados->total ?? 0) - $totalPost, 2),
             ],
+            'al_cierre'           => $cerradaEn !== null,
+            'anulados_post_cierre' => ['cantidad' => $cantPost, 'total' => $totalPost],
             'medios'            => $medios->all(),
         ];
+    }
+
+    /**
+     * Recibos que cuentan para el turno: los activos y, si el turno está
+     * cerrado, también los anulados después del cierre.
+     */
+    public function recibosAlCierre($query, $cerradaEn)
+    {
+        return $query->where(function ($q) use ($cerradaEn) {
+            $q->where('rec_estado', Recibo::ESTADO_ACTIVO);
+
+            if ($cerradaEn) {
+                $q->orWhere(fn ($a) => $a->where('rec_estado', Recibo::ESTADO_ANULADO)
+                    ->where('rec_fecanu', '>=', $cerradaEn));
+            }
+        });
     }
 
     // ================================================================
