@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cliente\CambiarPasswordRequest;
+use App\Http\Requests\Cliente\EliminarCuentaRequest;
 use App\Http\Requests\Cliente\PerfilClienteRequest;
 use App\Http\Resources\Cliente\PerfilClienteResource;
 use App\Models\HistorialPassword;
 use App\Models\Usuario;
+use App\Services\Auth\GoogleAuthService;
+use App\Services\Cliente\EliminacionCuentaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -132,6 +135,74 @@ class PerfilClienteController extends Controller
         $usuario->update(['usu_passwd' => bcrypt($request->password_nuevo)]);
 
         return response()->json(['message' => 'Contraseña actualizada correctamente.']);
+    }
+
+    /**
+     * GET /api/tienda/perfil/eliminacion
+     * Antes de mostrar el formulario: ¿se puede eliminar ahora? ¿cómo se confirma?
+     */
+    public function estadoEliminacion(EliminacionCuentaService $servicio): JsonResponse
+    {
+        $usuario = $this->clienteAutenticado();
+        $bloqueos = $servicio->bloqueos($usuario);
+
+        return response()->json([
+            'puede_eliminar' => $bloqueos === [],
+            'bloqueos' => $bloqueos,
+            // Cuenta vinculada a Google: puede confirmar con Google (su contraseña es aleatoria).
+            'confirma_con_google' => filled($usuario->usu_gooid),
+        ]);
+    }
+
+    /**
+     * DELETE /api/tienda/perfil
+     * Anonimiza la cuenta (ver EliminacionCuentaService) y cierra la sesión actual.
+     */
+    public function eliminarCuenta(
+        EliminarCuentaRequest $request,
+        EliminacionCuentaService $servicio,
+        GoogleAuthService $google,
+    ): JsonResponse {
+        $usuario = $this->clienteAutenticado();
+
+        if (! $this->reautenticado($usuario, $request, $google)) {
+            return response()->json([
+                'message' => $request->filled('password')
+                    ? 'La contraseña no es correcta.'
+                    : 'No se pudo confirmar tu identidad con Google.',
+            ], 422);
+        }
+
+        $bloqueos = $servicio->bloqueos($usuario);
+        if ($bloqueos !== []) {
+            return response()->json([
+                'message' => 'Todavía no podés eliminar tu cuenta.',
+                'bloqueos' => $bloqueos,
+            ], 409);
+        }
+
+        $servicio->eliminar($usuario);
+
+        // Invalida el token actual (lista negra de JWT). Las demás sesiones
+        // ya quedaron revocadas y no podrán renovarse.
+        auth('api')->logout();
+
+        return response()->json(['message' => 'Tu cuenta fue eliminada.']);
+    }
+
+    private function reautenticado(Usuario $usuario, EliminarCuentaRequest $request, GoogleAuthService $google): bool
+    {
+        if ($request->filled('password')) {
+            return Hash::check($request->password, $usuario->usu_passwd);
+        }
+
+        if (blank($usuario->usu_gooid)) {
+            return false;
+        }
+
+        $payload = $google->verificarToken((string) $request->google_credential);
+
+        return $payload !== null && hash_equals($usuario->usu_gooid, (string) ($payload['sub'] ?? ''));
     }
 
     private function clienteAutenticado(): Usuario

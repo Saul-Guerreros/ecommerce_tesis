@@ -7,6 +7,7 @@ import { AuthService } from '../auth/service/auth.service';
 import { CambiarPasswordComponent } from './cambiar-password/cambiar-password.component';
 import { DatosPersonalesComponent } from './datos-personales/datos-personales.component';
 import { DireccionesComponent } from './direcciones/direcciones.component';
+import { EliminarCuentaComponent } from './eliminar-cuenta/eliminar-cuenta.component';
 import { MisServiciosComponent } from './mis-servicios/mis-servicios.component';
 
 @Component({
@@ -19,6 +20,7 @@ import { MisServiciosComponent } from './mis-servicios/mis-servicios.component';
     DireccionesComponent,
     CambiarPasswordComponent,
     MisServiciosComponent,   // <-- faltaba
+    EliminarCuentaComponent,
   ],
   templateUrl: './perfil-cliente.component.html',
   styleUrl: './perfil-cliente.component.css',
@@ -26,7 +28,7 @@ import { MisServiciosComponent } from './mis-servicios/mis-servicios.component';
 export class PerfilClienteComponent {
   cargando = true;
   perfil: PerfilCliente | null = null;
-  tabActiva: 'datos' | 'direcciones' | 'password' | 'servicios' = 'datos';
+  tabActiva: 'datos' | 'direcciones' | 'password' | 'servicios' | 'eliminar' = 'datos';
   
   constructor(
     private perfilClienteService: PerfilClienteService,

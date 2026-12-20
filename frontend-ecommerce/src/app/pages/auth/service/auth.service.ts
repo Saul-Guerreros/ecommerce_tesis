@@ -240,8 +240,15 @@ export class AuthService {
     return this.http.post(URL_SERVICIOS + '/auth/vincular_cuenta', data);
   }
 
-  verifiedAuth(data: any) {
-    return this.http.post(URL_SERVICIOS + '/auth/verified_auth', data);
+  /**
+   * Confirma el correo con el código del link y deja la sesión iniciada
+   * (el backend responde con el mismo formato que el login).
+   * Un código inválido o usado llega como error HTTP (422 / 423).
+   */
+  verificarCorreo(codeUser: string): Observable<boolean> {
+    return this.http
+      .post(URL_SERVICIOS + '/auth/verified_auth', { code_user: codeUser })
+      .pipe(map((resp: any) => this.saveLocalStorage(resp)));
   }
 
   verifiedMail(data: any) {

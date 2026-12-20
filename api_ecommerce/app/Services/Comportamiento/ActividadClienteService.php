@@ -22,6 +22,8 @@ use Throwable;
 class ActividadClienteService
 {
     public const HEADER_VISITANTE = 'X-Visitante';
+    /** Consentimiento de analítica de la tienda ("1" = aceptado). Sin él no se registra nada. */
+    public const HEADER_ANALITICA = 'X-Analitica';
     private const VENTANA_MINUTOS = 30;
     private const ROL_CLIENTE = 'Cliente';
 
@@ -109,8 +111,18 @@ class ActividadClienteService
      * @return array{0: int|null|false, 1: string|null}
      *         usuarioId: int (cliente), null (invitado) o false (personal: no registrar)
      */
+    /** Opt-in: solo cuenta si la tienda envía X-Analitica: 1. */
+    public static function analiticaPermitida(Request $request): bool
+    {
+        return $request->header(self::HEADER_ANALITICA) === '1';
+    }
+
     private function identificar(Request $request): array
     {
+        if (! self::analiticaPermitida($request)) {
+            return [false, null]; // sin consentimiento: igual que el personal, no se registra
+        }
+
         $visita = $request->header(self::HEADER_VISITANTE);
         $visita = is_string($visita) && Str::isUuid($visita) ? strtolower($visita) : null;
 

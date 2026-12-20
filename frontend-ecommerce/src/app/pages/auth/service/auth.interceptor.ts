@@ -31,7 +31,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const actividad = inject(ActividadTiendaService);
   const esBackend = req.url.startsWith(URL_SERVICIOS);
 
-  return next(conToken(req, authService.token, actividad.visitante())).pipe(
+  return next(conToken(req, authService.token, actividad.visitante(), actividad.analiticaPermitida())).pipe(
     catchError((error: HttpErrorResponse) => {
       const debeRenovar =
         error.status === 401 &&
@@ -54,7 +54,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         switchMap((renovado) => {
           if (renovado) {
             // Reintento único con el token nuevo (sin volver a capturar el 401).
-            return next(conToken(req, authService.token, actividad.visitante()));
+            return next(conToken(req, authService.token, actividad.visitante(), actividad.analiticaPermitida()));
           }
           toastr.warning('Tu sesión expiró, iniciá sesión de nuevo.', 'Sesión expirada');
           authService.sesionExpirada();
@@ -65,11 +65,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
-/** Agrega el JWT (si hay sesión) y el id anónimo del visitante, solo hacia el backend. */
-function conToken(req: HttpRequest<unknown>, token: string, visitante: string): HttpRequest<unknown> {
+/**
+ * Agrega, solo hacia el backend: el JWT (si hay sesión), el consentimiento de
+ * analítica (X-Analitica: 1 | 0) y, solo si se aceptó, el id anónimo del visitante.
+ */
+function conToken(
+  req: HttpRequest<unknown>,
+  token: string,
+  visitante: string | null,
+  analitica: boolean,
+): HttpRequest<unknown> {
   if (!req.url.startsWith(URL_SERVICIOS)) return req;
 
-  const headers: Record<string, string> = { 'X-Visitante': visitante };
+  const headers: Record<string, string> = { 'X-Analitica': analitica ? '1' : '0' };
+  if (visitante) headers['X-Visitante'] = visitante;
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   return req.clone({ setHeaders: headers });

@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { DomSanitizer, Meta, SafeResourceUrl, Title } from '@angular/platform-browser';
 import { PaginaInstitucionalService } from '../../../core/services/pagina-institucional.service';
 import { DatosContacto, RedSocial } from '../../../core/models/pagina-institucional.model';
+import { ConsentimientoService } from '../../../core/services/consentimiento.service';
 
 @Component({
   selector: 'app-contacto',
@@ -23,12 +24,22 @@ export class ContactoComponent implements OnInit {
   mapaUrl: SafeResourceUrl | null = null;
   redes: RedSocial[] = [];
 
+  /** El iframe de Google Maps deja cookies de Google: solo con consentimiento o a pedido. */
+  private readonly mapaPedido = signal(false);
+  readonly mostrarMapa = computed(() => this.consentimiento.terceros() || this.mapaPedido());
+
   constructor(
     private service: PaginaInstitucionalService,
     private sanitizer: DomSanitizer,
     private title: Title,
     private meta: Meta,
+    public consentimiento: ConsentimientoService,
   ) {}
+
+  /** Carga el mapa solo en esta visita (no cambia la preferencia guardada). */
+  verMapa(): void {
+    this.mapaPedido.set(true);
+  }
 
   ngOnInit(): void {
     this.service.obtenerContacto().subscribe((c) => {

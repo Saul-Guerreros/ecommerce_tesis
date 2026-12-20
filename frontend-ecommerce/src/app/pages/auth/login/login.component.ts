@@ -56,16 +56,37 @@ export class LoginComponent implements OnInit {
     });
 
     if (this.code_user) {
-      this.authService.verifiedAuth({ code_user: this.code_user }).subscribe((resp: any) => {
-        if (resp.message == 403) {
-          this.toastr.error('El código no pertenece a ningún usuario.', 'Verificación');
-        }
-        if (resp.message == 200) {
-          this.toastr.success('Tu correo fue verificado. Ya podés iniciar sesión.', 'Cuenta verificada');
-          setTimeout(() => this.router.navigateByUrl('/login'), 500);
-        }
-      });
+      this.verificarCorreo();
     }
+  }
+
+  /**
+   * Link del correo de activación (/login?code=...): verifica, deja la sesión
+   * iniciada y va directo al home, sin esperas fijas ni segundo login.
+   */
+  private verificarCorreo(): void {
+    this.procesando = true;
+    this.authService.verificarCorreo(this.code_user).subscribe({
+      next: (ok) => {
+        if (!ok) {
+          this.falloVerificacion('No se pudo verificar tu correo. Intentá iniciar sesión.');
+          return;
+        }
+        this.toastr.success('Tu correo fue verificado. ¡Bienvenido a la tienda!', 'Cuenta verificada');
+        this.sincronizarCarrito();
+      },
+      error: (err) =>
+        this.falloVerificacion(
+          err?.error?.error || 'El enlace de verificación no es válido, ya fue usado o venció.'
+        ),
+    });
+  }
+
+  private falloVerificacion(mensaje: string): void {
+    this.procesando = false;
+    this.toastr.error(mensaje, 'Verificación');
+    // Quita el código de la URL (un recargo no vuelve a intentar con un link usado).
+    this.router.navigate([], { queryParams: { code: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   login(): void {
@@ -159,13 +180,18 @@ export class LoginComponent implements OnInit {
           resp.omitidos.forEach((item: any) => this.toastr.warning(item.motivo, 'Carrito'));
         }
         this.procesando = false;
-        this.router.navigateByUrl(this.redirect);
+        this.irAlDestino();
       },
       error: (err) => {
         console.error('No se pudo sincronizar el carrito:', err);
         this.procesando = false;
-        this.router.navigateByUrl(this.redirect);
+        this.irAlDestino();
       },
     });
+  }
+
+  /** replaceUrl: el botón «atrás» no vuelve al login (ni al link con el código). */
+  private irAlDestino(): void {
+    this.router.navigateByUrl(this.redirect, { replaceUrl: true });
   }
 }

@@ -1088,6 +1088,10 @@ Route::group([
     Route::post('/', [PerfilClienteController::class, 'update']);
     Route::patch('/password', [PerfilClienteController::class, 'actualizarPassword']);
 
+    // Eliminación de la cuenta (derecho de supresión). Limitado: pide la contraseña.
+    Route::get('/eliminacion', [PerfilClienteController::class, 'estadoEliminacion']);
+    Route::delete('/', [PerfilClienteController::class, 'eliminarCuenta'])->middleware('throttle:5,1');
+
     Route::get('/direcciones/catalogos', [DireccionClienteController::class, 'catalogos']);
     Route::get('/direcciones', [DireccionClienteController::class, 'index']);
     Route::post('/direcciones', [DireccionClienteController::class, 'store']);

@@ -16,6 +16,8 @@ class Usuario extends Authenticatable implements JWTSubject
     public const ESTADO_ACTIVO = 'ACTIVO';
     public const ESTADO_INACTIVO = 'INACTIVO';
     public const ESTADO_BLOQUEADO = 'BLOQUEADO';
+    /** Cuenta anonimizada a pedido del cliente (EliminacionCuentaService). */
+    public const ESTADO_ELIMINADO = 'ELIMINADO';
 
     protected $fillable = [
         'usu_login',

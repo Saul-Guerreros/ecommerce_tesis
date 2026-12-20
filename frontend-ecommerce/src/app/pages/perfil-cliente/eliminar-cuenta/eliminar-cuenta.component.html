@@ -1,0 +1,75 @@
+<div class="perfil-card uk-width-1-1">
+  <h4 class="perfil-card-titulo">Eliminar mi cuenta</h4>
+
+  @if (cargando) {
+    <div class="uk-text-center uk-margin"><div uk-spinner></div></div>
+  }
+
+  @if (!cargando && estado) {
+    <p class="uk-text-small">
+      Podés eliminar tu cuenta cuando quieras. Esta acción <strong>no se puede deshacer</strong>.
+    </p>
+
+    <div class="elim-grid">
+      <div>
+        <div class="campo-label">Se elimina</div>
+        <ul class="uk-list uk-list-bullet uk-text-small uk-margin-remove-top">
+          <li>Tu nombre, documento, fecha de nacimiento y foto de perfil.</li>
+          <li>Tu correo y teléfonos de contacto.</li>
+          <li>Direcciones y datos de facturación guardados.</li>
+          <li>Carrito, favoritos, reseñas y conversaciones con el asistente.</li>
+          <li>El acceso con tu contraseña o con Google.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="campo-label">Se conserva (obligación legal)</div>
+        <ul class="uk-list uk-list-bullet uk-text-small uk-margin-remove-top">
+          <li>Facturas y pedidos ya realizados, con los datos del momento de la compra.</li>
+          <li>Registros contables de créditos y servicios ya finalizados.</li>
+        </ul>
+        <p class="uk-text-meta uk-margin-remove">
+          Luego podés volver a registrarte con el mismo correo.
+        </p>
+      </div>
+    </div>
+
+    @if (!estado.puede_eliminar) {
+      <div class="uk-alert-warning" uk-alert>
+        <p class="uk-margin-small-bottom"><strong>Todavía no podés eliminar tu cuenta:</strong></p>
+        <ul class="uk-list uk-list-bullet uk-margin-remove">
+          @for (motivo of estado.bloqueos; track motivo) {
+            <li>{{ motivo }}</li>
+          }
+        </ul>
+      </div>
+    } @else {
+      <div class="uk-margin">
+        <div class="campo-label">Escribí <strong>ELIMINAR</strong> para confirmar</div>
+        <input class="uk-input perfil-input" type="text" name="confirmacion" autocomplete="off"
+               [(ngModel)]="confirmacion" placeholder="ELIMINAR" />
+      </div>
+
+      <form (submit)="$event.preventDefault(); eliminarConPassword()">
+        <div class="uk-margin">
+          <div class="campo-label">Tu contraseña</div>
+          <input class="uk-input perfil-input" type="password" name="password"
+                 autocomplete="current-password" [(ngModel)]="password" />
+        </div>
+        <div class="uk-text-right">
+          <button class="uk-button elim-btn" type="submit" [disabled]="eliminando || !fraseCorrecta">
+            {{ eliminando ? 'Eliminando...' : 'Eliminar mi cuenta definitivamente' }}
+          </button>
+        </div>
+      </form>
+
+      @if (estado.confirma_con_google) {
+        <div class="uk-margin-top">
+          <p class="uk-text-meta uk-margin-small-bottom">
+            ¿Entrás con Google? Escribí ELIMINAR arriba y confirmá con tu cuenta de Google:
+          </p>
+          <div #googleBtn [class.elim-deshabilitado]="!fraseCorrecta || eliminando"></div>
+        </div>
+      }
+    }
+  }
+</div>

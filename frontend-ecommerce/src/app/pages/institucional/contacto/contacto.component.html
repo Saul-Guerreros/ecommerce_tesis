@@ -126,8 +126,19 @@
           @if (mapaUrl) {
             <div class="uk-width-3-5@m">
               <div class="con-mapa">
-                <iframe [src]="mapaUrl" title="Ubicación de la tienda en el mapa" loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                @if (mostrarMapa()) {
+                  <iframe [src]="mapaUrl" title="Ubicación de la tienda en el mapa" loading="lazy"
+                          referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                } @else {
+                  <div class="con-mapa-aviso">
+                    <span uk-icon="icon: location; ratio: 2"></span>
+                    <p>El mapa lo muestra Google, que guarda sus propias cookies.</p>
+                    <button class="uk-button uk-button-primary" type="button" (click)="verMapa()">Ver mapa</button>
+                    @if (comoLlegar) {
+                      <a class="uk-display-block uk-margin-small-top" [href]="comoLlegar" target="_blank" rel="noopener">Abrir en Google Maps</a>
+                    }
+                  </div>
+                }
               </div>
             </div>
           }

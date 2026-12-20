@@ -143,27 +143,55 @@ class AuthController extends Controller
 
         $codigo = $this->generarTokenVerificacion($usuario, TokenVerificacion::TIPO_VERIFICACION_EMAIL, self::MINUTOS_EXPIRACION_VERIFICACION_EMAIL);
 
-        Mail::to($usuario->usu_login)->send(new verifiedMail($usuario, $codigo));
+        // En cola: el envío SMTP (~4 s) no bloquea la respuesta del registro.
+        // Requiere QUEUE_CONNECTION=database (lo procesa el contenedor "worker").
+        Mail::to($usuario->usu_login)->queue(new verifiedMail($usuario, $codigo));
 
         return response()->json($usuario->load('persona'), 201);
     }
 
     /**
      * Confirma el correo de un usuario recien registrado a partir del
-     * token enviado por email (token_verificacion, tipo verificacion_email).
+     * token enviado por email (token_verificacion, tipo verificacion_email)
+     * e inicia la sesión: el link es de un solo uso y vence a las 48 h, así
+     * que prueba la posesión del correo igual que la contraseña.
      */
     public function verified_auth(Request $request)
     {
-        $tokenRow = $this->buscarTokenValido($request->code_user, TokenVerificacion::TIPO_VERIFICACION_EMAIL);
+        $usuario = DB::transaction(function () use ($request) {
+            $tokenRow = $this->buscarTokenValido($request->code_user, TokenVerificacion::TIPO_VERIFICACION_EMAIL, bloquear: true);
 
-        if (! $tokenRow) {
-            return response()->json(['message' => 403]);
+            if (! $tokenRow) {
+                return null;
+            }
+
+            $tokenRow->update(['tkv_usado' => 1]);
+            $usuario = $tokenRow->usuario;
+
+            // Una cuenta bloqueada no se reactiva por verificar el correo.
+            if ($usuario->usu_estado !== Usuario::ESTADO_BLOQUEADO) {
+                $usuario->update(['usu_estado' => Usuario::ESTADO_ACTIVO]);
+            }
+
+            return $usuario;
+        });
+
+        if (! $usuario) {
+            return response()->json([
+                'error' => 'El enlace de verificación no es válido, ya fue usado o venció.',
+                'codigo' => 'ENLACE_INVALIDO',
+            ], 422);
         }
 
-        $tokenRow->usuario->update(['usu_estado' => Usuario::ESTADO_ACTIVO]);
-        $tokenRow->update(['tkv_usado' => 1]);
+        if ($usuario->usu_estado === Usuario::ESTADO_BLOQUEADO) {
+            return $this->rechazarLogin('CUENTA_BLOQUEADA', 'Cuenta bloqueada. Contactá al administrador.', 423);
+        }
 
-        return response()->json(['message' => 200]);
+        $this->registrarIntento($usuario->usu_id, $usuario->usu_login, true, 'login por verificacion de correo', $request);
+
+        $token = auth('api')->login($usuario);
+
+        return $this->respondWithToken($token, $usuario, $request);
     }
 
     /**
@@ -525,7 +553,11 @@ class AuthController extends Controller
         return $codigo;
     }
 
-    private function buscarTokenValido(?string $codigo, string $tipo): ?TokenVerificacion
+    /**
+     * @param  bool  $bloquear  SELECT ... FOR UPDATE (dentro de una transacción):
+     *                          evita que dos clics simultáneos usen el mismo token.
+     */
+    private function buscarTokenValido(?string $codigo, string $tipo, bool $bloquear = false): ?TokenVerificacion
     {
         if (! $codigo) {
             return null;
@@ -535,6 +567,7 @@ class AuthController extends Controller
             ->where('tkv_tipo', $tipo)
             ->where('tkv_usado', 0)
             ->where('tkv_fecexp', '>', now())
+            ->when($bloquear, fn ($q) => $q->lockForUpdate())
             ->first();
     }
 

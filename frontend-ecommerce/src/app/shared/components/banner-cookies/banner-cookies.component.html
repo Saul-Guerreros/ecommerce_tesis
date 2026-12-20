@@ -1,0 +1,52 @@
+@if (visible()) {
+  <section class="cookies" role="dialog" aria-labelledby="cookies-titulo" aria-live="polite">
+    <div class="cookies-caja">
+      <h4 id="cookies-titulo" class="cookies-titulo">Tu privacidad</h4>
+
+      @if (!configurando()) {
+        <p class="cookies-texto">
+          Usamos almacenamiento local y cookies <strong>necesarias</strong> para la sesión, el carrito y los favoritos.
+          Con tu permiso, también usamos un identificador anónimo para <strong>recomendarte productos</strong> y
+          mejorar la tienda, y mostramos contenido de terceros como el mapa de Google.
+          <a routerLink="/politica-de-privacidad">Más información</a>.
+        </p>
+        <div class="cookies-botones">
+          <button class="uk-button cookies-btn" type="button" (click)="soloNecesarias()">Solo necesarias</button>
+          <button class="uk-button cookies-btn-link" type="button" (click)="configurando.set(true)">Configurar</button>
+          <button class="uk-button cookies-btn" type="button" (click)="aceptarTodo()">Aceptar todo</button>
+        </div>
+      } @else {
+        <ul class="cookies-opciones">
+          <li>
+            <label>
+              <input class="uk-checkbox" type="checkbox" checked disabled />
+              <strong>Necesarias</strong> <span class="cookies-meta">(siempre activas)</span>
+            </label>
+            <p>Sesión iniciada, carrito, favoritos, comparador e inicio de sesión con Google.</p>
+          </li>
+          <li>
+            <label>
+              <input class="uk-checkbox" type="checkbox" name="analitica" [(ngModel)]="analitica" />
+              <strong>Analítica y recomendaciones</strong>
+            </label>
+            <p>Identificador anónimo del navegador, registro de búsquedas y productos vistos, y recomendaciones personalizadas con IA.</p>
+          </li>
+          <li>
+            <label>
+              <input class="uk-checkbox" type="checkbox" name="terceros" [(ngModel)]="terceros" />
+              <strong>Contenido de terceros</strong>
+            </label>
+            <p>Mapa de Google en la página de contacto (Google guarda sus propias cookies).</p>
+          </li>
+        </ul>
+        <div class="cookies-botones">
+          @if (consentimiento.decidido()) {
+            <button class="uk-button cookies-btn-link" type="button" (click)="cerrarPanel()">Cancelar</button>
+          }
+          <button class="uk-button cookies-btn" type="button" (click)="soloNecesarias()">Solo necesarias</button>
+          <button class="uk-button cookies-btn" type="button" (click)="guardarSeleccion()">Guardar selección</button>
+        </div>
+      }
+    </div>
+  </section>
+}

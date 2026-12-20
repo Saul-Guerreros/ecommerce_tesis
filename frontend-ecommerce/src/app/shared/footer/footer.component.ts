@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { PaginaInstitucionalService } from '../../core/services/pagina-institucional.service';
+import { ConsentimientoService } from '../../core/services/consentimiento.service';
 import { DatosContacto, RedSocial } from '../../core/models/pagina-institucional.model';
 
 @Component({
@@ -18,7 +19,10 @@ export class FooterComponent implements OnInit {
   redes: RedSocial[] = [];
   readonly anio = new Date().getFullYear();
 
-  constructor(private service: PaginaInstitucionalService) {}
+  constructor(
+    private service: PaginaInstitucionalService,
+    public consentimiento: ConsentimientoService,
+  ) {}
 
   ngOnInit(): void {
     // Misma petición (compartida) que usa la página Contacto.

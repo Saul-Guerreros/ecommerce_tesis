@@ -1,0 +1,85 @@
+.cookies {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1100; /* por encima del widget de chat y del comparador */
+  max-width: 520px;
+  width: calc(100% - 32px);
+}
+
+.cookies-caja {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+  padding: 20px 22px;
+}
+
+.cookies-titulo {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cookies-texto,
+.cookies-opciones p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #555;
+  margin: 0 0 14px;
+}
+
+.cookies-opciones {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+}
+
+.cookies-opciones label {
+  font-size: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.cookies-opciones p {
+  margin: 4px 0 12px 26px;
+}
+
+.cookies-meta {
+  color: #888;
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.cookies-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Mismo estilo para aceptar y rechazar: ninguna opción se destaca más. */
+.cookies-btn {
+  background: #1e5eff;
+  color: #fff;
+  border-radius: 8px;
+  text-transform: none;
+}
+
+.cookies-btn-link {
+  background: transparent;
+  color: #1e5eff;
+  text-transform: none;
+}
+
+@media (max-width: 640px) {
+  .cookies {
+    left: 8px;
+    bottom: 8px;
+    width: calc(100% - 16px);
+  }
+  .cookies-botones .uk-button {
+    flex: 1 1 auto;
+  }
+}

@@ -73,9 +73,14 @@ class RecomendacionController extends Controller
         ]);
     }
 
-    /** @return array{0: ?int, 1: ?string} [cli_id, uuid visitante]. El personal se trata como anónimo. */
+    /** @return array{0: ?int, 1: ?string} [cli_id, uuid visitante]. El personal y quien no aceptó la analítica se tratan como anónimos. */
     private function identificar(Request $request): array
     {
+        // Sin consentimiento de analítica: recomendaciones generales (no personalizadas).
+        if (! ActividadClienteService::analiticaPermitida($request)) {
+            return [null, null];
+        }
+
         $visita = $request->header(ActividadClienteService::HEADER_VISITANTE);
         $visita = is_string($visita) && Str::isUuid($visita) ? strtolower($visita) : null;
 
