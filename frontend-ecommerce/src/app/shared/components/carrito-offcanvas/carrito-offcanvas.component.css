@@ -38,10 +38,10 @@
   min-width: 30px;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid #1e87f0;
+  border: 1px solid #1769c4;
   border-radius: 3px;
   background: #fff;
-  color: #1e87f0;
+  color: #1769c4;
   font-size: 13px;
   font-weight: 600;
 }
@@ -164,7 +164,7 @@
 
 .tm-cart-row__name {
   display: block;
-  color: #1e87f0;
+  color: #1769c4;
   font-size: 13.5px;
   line-height: 1.35;
   text-decoration: none;
@@ -210,7 +210,7 @@
   height: 30px;
   border: 0;
   background: transparent;
-  color: #1e87f0;
+  color: #1769c4;
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -242,17 +242,17 @@
 .tm-cart-row__update {
   height: 30px;
   padding: 0 12px;
-  border: 1px solid #1e87f0;
+  border: 1px solid #1769c4;
   border-radius: 3px;
   background: #fff;
-  color: #1e87f0;
+  color: #1769c4;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .3px;
   cursor: pointer;
 }
-.tm-cart-row__update:hover:not(:disabled) { background: #1e87f0; color: #fff; }
+.tm-cart-row__update:hover:not(:disabled) { background: #1769c4; color: #fff; }
 .tm-cart-row__update:disabled { opacity: .6; cursor: default; }
 
 /* ---------- Columna derecha ---------- */
@@ -271,13 +271,13 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid #1e87f0;
+  border: 1px solid #1769c4;
   border-radius: 3px;
   background: #fff;
-  color: #1e87f0;
+  color: #1769c4;
   cursor: pointer;
 }
-.tm-cart-row__delete:hover:not(:disabled) { background: #1e87f0; color: #fff; }
+.tm-cart-row__delete:hover:not(:disabled) { background: #1769c4; color: #fff; }
 .tm-cart-row__delete:disabled { opacity: .6; cursor: default; }
 
 .tm-cart-row__total {
@@ -313,7 +313,7 @@
   justify-content: center;
   height: 40px;
   padding: 0 16px;
-  background: #1e87f0;
+  background: #1769c4;
   color: #fff;
   font-size: 14px;
   font-weight: 400;
@@ -325,7 +325,7 @@
      así "width" es el ancho final real del botón, sin sorpresas. */
   box-sizing: border-box;
 }
-.tm-cart__btn:hover { background: #0f7ae5; color: #fff; text-decoration: none; }
+.tm-cart__btn:hover { background: #135aa8; color: #fff; text-decoration: none; }
 
 .tm-cart__btn--full {
   /* Antes 100%: ocupaba todo el ancho de .tm-cart__body y su texto en
@@ -341,10 +341,10 @@
    "Finalizar compra al contado" para diferenciar la acción. */
 .tm-cart__btn--secundario {
   background: #fff;
-  border: 1px solid #1e87f0;
-  color: #1e87f0;
+  border: 1px solid #1769c4;
+  color: #1769c4;
 }
-.tm-cart__btn--secundario:hover { background: #eaf4ff; color: #1e87f0; }
+.tm-cart__btn--secundario:hover { background: #eaf4ff; color: #1769c4; }
 
 /* Modalidad de pago de la fila: distingue contado de crédito, porque el
    mismo producto puede estar en el carrito en ambas modalidades. */

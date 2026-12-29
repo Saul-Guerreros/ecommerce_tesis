@@ -14,14 +14,14 @@
 .cmp-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 
 .cmp-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: #333; }
-.cmp-switch input { margin: 0; accent-color: #1e87f0; width: 16px; height: 16px; }
+.cmp-switch input { margin: 0; accent-color: #1769c4; width: 16px; height: 16px; }
 .cmp-switch.is-disabled { opacity: .5; cursor: default; }
 
 .cmp-link-btn {
   border: 0; background: none; padding: 0; font-size: 14px; color: #999; cursor: pointer;
   text-decoration: underline;
 }
-.cmp-link-btn:hover { color: #f0506e; }
+.cmp-link-btn:hover { color: #c8193c; }
 
 /* Estados: cargando / error / vacío */
 .cmp-estado {
@@ -71,7 +71,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 50%; background: transparent; color: #999; cursor: pointer;
 }
-.cmp-quitar:hover { background: #f0506e; color: #fff; }
+.cmp-quitar:hover { background: #c8193c; color: #fff; }
 
 .cmp-foto { display: block; margin: 0 auto 10px; max-width: 150px; aspect-ratio: 4 / 3; }
 .cmp-foto img { width: 100%; height: 100%; object-fit: contain; }
@@ -95,7 +95,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0;
   color: #999; font-size: 14px;
 }
-.cmp-agregar-otro:hover { color: #1e87f0; }
+.cmp-agregar-otro:hover { color: #1769c4; }
 
 /* Filas */
 .cmp-seccion th {
@@ -103,7 +103,7 @@
   letter-spacing: .04em; border-left: 0; position: static;
 }
 .cmp-diff > td, .cmp-diff > th { background: #eaf3ff; }
-.cmp-diff > .cmp-label { box-shadow: inset 3px 0 0 #1e87f0; }
+.cmp-diff > .cmp-label { box-shadow: inset 3px 0 0 #1769c4; }
 
 .cmp-nd { color: #bbb; }
 .cmp-sin-diferencias { text-align: center !important; color: #999; padding: 28px 16px !important; }
@@ -111,4 +111,4 @@
 .cmp-stock { font-weight: 500; }
 .cmp-stock--ok { color: #1f9d6b; }
 .cmp-stock--poco { color: #e08a2d; }
-.cmp-stock--no { color: #f0506e; }
+.cmp-stock--no { color: #c8193c; }

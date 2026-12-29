@@ -22,12 +22,12 @@
 }
 
 .ck-opcion:hover {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .ck-opcion--activa {
-  border-color: var(--uk-global-primary-background, #1e87f0);
-  background-color: rgba(30, 135, 240, 0.06);
+  border-color: var(--uk-global-primary-background, #1769c4);
+  background-color: rgba(23, 105, 196, 0.06);
 }
 
 .ck-radio {
@@ -45,12 +45,12 @@
 }
 
 .ck-radio:hover {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .ck-radio--activa {
-  border-color: var(--uk-global-primary-background, #1e87f0);
-  background-color: rgba(30, 135, 240, 0.06);
+  border-color: var(--uk-global-primary-background, #1769c4);
+  background-color: rgba(23, 105, 196, 0.06);
 }
 
 .ck-radio input[type='radio'] {
@@ -81,7 +81,7 @@
 }
 
 .ck-btn-volver {
-  background-color: var(--uk-global-primary-background, #1e87f0);
+  background-color: var(--uk-global-primary-background, #1769c4);
   color: #fff;
   border: 1px solid transparent;
 }
@@ -191,7 +191,7 @@
 }
 
 .ck-opcion--informativa.ck-opcion--activa:hover {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .ck-opcion:disabled {
@@ -222,7 +222,7 @@
 }
 
 .pg-cabecera {
-  border-left: 4px solid #1e87f0;
+  border-left: 4px solid #1769c4;
 
   /* uk-card-body trae 40px de padding: demasiado para una cabecera que
      sólo lleva dos líneas de texto. Ajustá estos valores para cambiarle
@@ -242,5 +242,5 @@
 }
 
 .pg-advertencia strong {
-  color: #f0506e;
+  color: #c8193c;
 }

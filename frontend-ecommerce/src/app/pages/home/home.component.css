@@ -1311,7 +1311,7 @@
 }
 
 .tm-cat-card:hover .tm-cat-card-icono {
-  color: #1e87f0;
+  color: #1769c4;
   /* se mantiene el centrado de la plantilla y se agrega el zoom */
   transform: translate(-50%, -50%) scale(1.05);
 }
@@ -1358,7 +1358,7 @@
 }
 .tm-testimonio-producto {
   font-size: 12px;
-  color: #1e87f0;
+  color: #1769c4;
   margin-bottom: 14px;
   display: -webkit-box;
   -webkit-line-clamp: 1;
@@ -1379,7 +1379,7 @@
   justify-content: center;
   font-size: 14px;
   font-weight: 600;
-  color: #1e87f0;
+  color: #1769c4;
   background: #e6f2fe;
 }
 /* ===== Esqueletos de carga =====

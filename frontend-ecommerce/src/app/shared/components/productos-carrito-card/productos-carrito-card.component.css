@@ -41,9 +41,9 @@
   min-width: 26px;
   height: 22px;
   padding: 0 6px;
-  border: 1.5px solid var(--uk-global-primary-background, #1e87f0);
+  border: 1.5px solid var(--uk-global-primary-background, #1769c4);
   border-radius: 4px;
-  color: var(--uk-global-primary-background, #1e87f0);
+  color: var(--uk-global-primary-background, #1769c4);
   font-size: 0.78rem;
   font-weight: 700;
 }

@@ -265,7 +265,7 @@
   height: 30px;
   border: 0;
   background: transparent;
-  color: #1e87f0;
+  color: #1769c4;
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -293,13 +293,13 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid #1e87f0;
+  border: 1px solid #1769c4;
   border-radius: 3px;
   background: #fff;
-  color: #1e87f0;
+  color: #1769c4;
   cursor: pointer;
 }
-.tm-cart-row__delete:hover:not(:disabled) { background: #1e87f0; color: #fff; }
+.tm-cart-row__delete:hover:not(:disabled) { background: #1769c4; color: #fff; }
 .tm-cart-row__delete:disabled { opacity: .6; cursor: default; }
 
 /* =====================================================================
@@ -322,7 +322,7 @@
 
 .cc-badge--credito {
   background: #eaf4ff;
-  color: #1e87f0;
+  color: #1769c4;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -355,10 +355,10 @@
 @keyframes cc-pulso {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(30, 135, 240, 0.6);
+    box-shadow: 0 0 0 0 rgba(23, 105, 196, 0.6);
   }
   50% {
     transform: scale(1.04);
-    box-shadow: 0 0 0 8px rgba(30, 135, 240, 0);
+    box-shadow: 0 0 0 8px rgba(23, 105, 196, 0);
   }
 }

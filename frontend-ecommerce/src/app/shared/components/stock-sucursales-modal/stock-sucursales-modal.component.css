@@ -7,13 +7,13 @@
 :host {
   --ss-black: #16181b;
   --ss-text: #55585b;
-  --ss-muted: #90969b;
+  --ss-muted: #5f656b;
   --ss-border: #e6e7e8;
   --ss-bg-soft: #f5f7f9;
-  --ss-primary: #1e87f0;
+  --ss-primary: #1769c4;
   --ss-primary-soft: #e6f2fe;
   --ss-success: #32d296;
-  --ss-danger: #f0506e;
+  --ss-danger: #c8193c;
 }
 
 .ss-overlay {
@@ -237,7 +237,7 @@
   cursor: pointer;
 }
 .ss-btn:hover {
-  background: #0f7ae5;
+  background: #135aa8;
 }
 
 /* ---------- Móvil ---------- */

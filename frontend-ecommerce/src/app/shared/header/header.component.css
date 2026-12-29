@@ -65,7 +65,7 @@
 }
 
 .uk-link-reset:hover .tm-cat-icono {
-  color: #1e87f0; /* azul primario de la plantilla al pasar el mouse */
+  color: #1769c4; /* azul primario de la plantilla al pasar el mouse */
 }
 
 /* Títulos alineados aunque el nombre ocupe 2 líneas */
@@ -109,7 +109,7 @@
 
 .ppp-badge-inline {
   margin-left: 6px;
-  background: #f0506e;
+  background: #c8193c;
 }
 
 /* Punto rojo de "Mis solicitudes de crédito". Mismo diseño que el de
@@ -129,7 +129,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: #f0506e;
+  background: #c8193c;
 }
 
 /* El "ping": anillo del mismo color que crece y se desvanece en loop,
@@ -138,7 +138,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: #f0506e;
+  background: #c8193c;
   animation: cred-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 

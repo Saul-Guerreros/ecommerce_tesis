@@ -23,7 +23,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: #f0506e;
+  background: #c8193c;
 }
 
 /* El "ping": un anillo del mismo color que crece y se desvanece en
@@ -32,7 +32,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: #f0506e;
+  background: #c8193c;
   animation: ppp-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
@@ -67,7 +67,7 @@
   max-width: 92vw;
   pointer-events: auto;
   background: #fff;
-  border: 1px solid #1e87f0;
+  border: 1px solid #1769c4;
   border-radius: 6px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
   padding: 14px 18px;
@@ -98,7 +98,7 @@
 .ppp-divider {
   margin: 10px 0 0;
   border: none;
-  border-top: 1px solid #1e87f0;
+  border-top: 1px solid #1769c4;
   flex: 0 0 auto;
 }
 
@@ -189,8 +189,8 @@
 
 .ppp-pagar {
   background: none;
-  border: 1px solid var(--uk-global-primary-background, #1e87f0);
-  color: var(--uk-global-primary-background, #1e87f0);
+  border: 1px solid var(--uk-global-primary-background, #1769c4);
+  color: var(--uk-global-primary-background, #1769c4);
   border-radius: 4px;
   padding: 6px 10px;
   font-size: 0.78rem;
@@ -199,7 +199,7 @@
 }
 
 .ppp-pagar:hover {
-  background: rgba(30, 135, 240, 0.08);
+  background: rgba(23, 105, 196, 0.08);
 }
 
 @media (max-width: 639px) {
@@ -209,6 +209,6 @@
   }
 }
 .ppp-rechazado {
-  color: #f0506e;
+  color: #c8193c;
   font-weight: 600;
 }

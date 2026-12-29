@@ -28,7 +28,7 @@
 }
 
 .sc-btn:hover:not(:disabled) {
-  color: var(--pd-primary, #1e87f0);
+  color: var(--pd-primary, #1769c4);
 }
 
 .sc-btn:disabled {

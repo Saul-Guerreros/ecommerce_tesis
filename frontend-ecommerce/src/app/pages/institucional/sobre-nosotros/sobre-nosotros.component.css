@@ -29,8 +29,8 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: rgba(30, 135, 240, 0.1);
-  color: var(--uk-global-primary-background, #1e87f0);
+  background: rgba(23, 105, 196, 0.1);
+  color: var(--uk-global-primary-background, #1769c4);
 }
 
 .nos-cifra {

@@ -7,13 +7,13 @@
 :host {
   --pd-black: #16181b;
   --pd-text: #55585b;
-  --pd-muted: #90969b;
+  --pd-muted: #5f656b;
   --pd-border: #e6e7e8;
   --pd-border-light: #eef0f2;
   --pd-bg-soft: #f5f7f9;
-  --pd-primary: #1e87f0;
+  --pd-primary: #1769c4;
   --pd-primary-soft: #e6f2fe;
-  --pd-danger: #f0506e;
+  --pd-danger: #c8193c;
 }
 
 /* ---------- Breadcrumb ---------- */
@@ -796,6 +796,7 @@
 
 .pd-compra-titulo {
   font-size: 17px;
+  line-height: 1.4;
   font-weight: 600;
   color: var(--pd-black);
   margin: 0 0 10px;

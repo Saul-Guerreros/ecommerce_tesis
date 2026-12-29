@@ -6,6 +6,6 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.ms-estado--proceso { background: rgba(30, 135, 240, 0.12); color: #1e87f0; }
+.ms-estado--proceso { background: rgba(23, 105, 196, 0.12); color: #1769c4; }
 .ms-estado--ok { background: rgba(50, 210, 150, 0.15); color: #1d9b6c; }
 .ms-estado--cancelado { background: #f0f0f0; color: #888; }

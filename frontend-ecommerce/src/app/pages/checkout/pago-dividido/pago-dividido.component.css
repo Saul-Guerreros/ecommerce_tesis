@@ -19,7 +19,7 @@
 }
 
 .pd-bloque:focus-within {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .pd-bloque .uk-form-label {

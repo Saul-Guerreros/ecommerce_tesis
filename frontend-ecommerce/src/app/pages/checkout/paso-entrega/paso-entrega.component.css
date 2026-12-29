@@ -21,12 +21,12 @@
    y "Yo mismo" / "Otra persona" */
 
 .ck-opcion:hover {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .ck-opcion--activa {
-  border-color: var(--uk-global-primary-background, #1e87f0);
-  background-color: rgba(30, 135, 240, 0.06);
+  border-color: var(--uk-global-primary-background, #1769c4);
+  background-color: rgba(23, 105, 196, 0.06);
 }
 
 .ck-opcion strong {
@@ -60,12 +60,12 @@
 }
 
 .ck-radio:hover {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .ck-radio--activa {
-  border-color: var(--uk-global-primary-background, #1e87f0);
-  background-color: rgba(30, 135, 240, 0.06);
+  border-color: var(--uk-global-primary-background, #1769c4);
+  background-color: rgba(23, 105, 196, 0.06);
 }
 
 /* margin-top alinea el radio con el centro optico de la primera linea */
@@ -157,7 +157,7 @@
 
 /* "Volver" usa el mismo azul que "Continuar" */
 .ck-btn-volver {
-  background-color: var(--uk-global-primary-background, #1e87f0);
+  background-color: var(--uk-global-primary-background, #1769c4);
   color: #fff;
   border: 1px solid transparent;
 }

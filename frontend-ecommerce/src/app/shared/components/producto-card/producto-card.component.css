@@ -45,7 +45,7 @@
 }
 .tm-comparar:hover,
 .tm-comparar.is-active {
-  color: #1e87f0;
+  color: #1769c4;
 }
 
 /* ---------- Corazón de favoritos (arriba a la izquierda: la etiqueta de
@@ -79,8 +79,8 @@
 
 .tm-product-card-fav:hover,
 .tm-product-card-fav.is-active {
-  color: #f0506e;
-  border-color: #f0506e;
+  color: #c8193c;
+  border-color: #c8193c;
 }
 
 .tm-product-card-fav.is-active svg {
@@ -97,6 +97,6 @@
 }
 
 .tm-product-card-fav:focus-visible {
-  outline: 2px solid #1e87f0;
+  outline: 2px solid #1769c4;
   outline-offset: 2px;
 }

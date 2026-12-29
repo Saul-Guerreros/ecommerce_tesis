@@ -456,7 +456,7 @@ body .tm-vitrina .tm-product-card-body > .tm-product-card-add {
   align-items: center;
   gap: 12px;
   margin: 20px 0 14px;
-  color: #999;
+  color: #6b6b6b;
   font-size: 0.8125rem;
 }
 
@@ -504,7 +504,7 @@ body .tm-vitrina .tm-product-card-body > .tm-product-card-add {
 }
 
 .tm-auth-paso.activo {
-  background: #1e87f0;
+  background: #1769c4;
 }
 
 .tm-auth-codigo {
@@ -579,7 +579,7 @@ body .tm-vitrina .tm-product-card-body > .tm-product-card-add {
 
 .tm-legal-aviso {
   padding: 12px 16px;
-  border-left: 3px solid #1e87f0;
+  border-left: 3px solid #1769c4;
   border-radius: 4px;
   background: #f7f9fc;
   font-size: 0.9375rem;
@@ -690,4 +690,39 @@ a.uk-link-muted:hover,
 
 .uk-dotnav > * {
   padding-left: 16px;
+}
+
+/* El tema declara .uk-text-muted con !important: hay que igualarlo. */
+.uk-text-muted {
+  color: #6b6b6b !important;
+}
+
+.uk-light .uk-text-muted,
+.uk-section-primary .uk-text-muted {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Etiqueta "Poco stock": blanco sobre #faa05a daba 2,1:1. */
+.uk-label-warning {
+  background-color: #b45309;
+}
+
+/* Franja azul de suscripción: el texto secundario va en blanco pleno. */
+.uk-section-primary.uk-light,
+.uk-section-primary.uk-light .uk-h2 {
+  color: #fff;
+}
+
+/* Rojo de alerta/descuento: #f0506e daba 3,5:1 con blanco; #c8193c da 5,7:1. */
+.uk-label-danger {
+  background-color: #c8193c;
+}
+
+.uk-text-danger {
+  color: #c8193c !important;
+}
+
+/* UIkit pinta todo <em> con el rojo claro: mismo ajuste de contraste. */
+em {
+  color: #c8193c;
 }

@@ -20,7 +20,7 @@
   border: 0; border-radius: 50%; background: #333; color: #fff; font-size: 14px; line-height: 20px;
   cursor: pointer;
 }
-.bandeja-quitar:hover { background: #f0506e; }
+.bandeja-quitar:hover { background: #c8193c; }
 
 .bandeja-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13px; line-height: 1.35; color: #999; }
 .bandeja-texto strong { color: #333; font-size: 14px; font-weight: 500; }
@@ -28,7 +28,7 @@
 
 .bandeja-acciones { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
 .bandeja-vaciar { border: 0; background: none; padding: 0; font-size: 13px; color: #999; text-decoration: underline; cursor: pointer; }
-.bandeja-vaciar:hover { color: #f0506e; }
+.bandeja-vaciar:hover { color: #c8193c; }
 
 @media (max-width: 639px) {
   .bandeja { left: 8px; right: 76px; bottom: 8px; gap: 10px; padding: 8px 10px; }

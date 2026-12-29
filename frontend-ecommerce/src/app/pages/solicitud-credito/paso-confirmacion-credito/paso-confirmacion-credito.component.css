@@ -53,7 +53,7 @@
 }
 
 .ck-btn-volver {
-  background-color: var(--uk-global-primary-background, #1e87f0);
+  background-color: var(--uk-global-primary-background, #1769c4);
   color: #fff;
   border: 1px solid transparent;
 }
@@ -78,7 +78,7 @@
 
 .ck-editar {
   font-size: 0.85rem;
-  color: var(--uk-global-primary-background, #1e87f0);
+  color: var(--uk-global-primary-background, #1769c4);
   cursor: pointer;
 }
 

@@ -49,12 +49,12 @@
 }
 
 .ck-opcion:hover:not(:disabled) {
-  border-color: #1e87f0;
+  border-color: #1769c4;
 }
 
 .ck-opcion--activa {
-  border-color: #1e87f0;
-  box-shadow: 0 0 0 1px #1e87f0 inset;
+  border-color: #1769c4;
+  box-shadow: 0 0 0 1px #1769c4 inset;
 }
 
 .ck-opcion--chica {
@@ -125,7 +125,7 @@
 }
 
 .ck-btn-volver {
-  background-color: var(--uk-global-primary-background, #1e87f0);
+  background-color: var(--uk-global-primary-background, #1769c4);
   color: #fff;
   border: 1px solid transparent;
 }

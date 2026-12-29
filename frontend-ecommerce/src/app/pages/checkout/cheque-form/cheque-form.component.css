@@ -18,12 +18,12 @@
 }
 
 .chq-opcion:hover {
-  border-color: var(--uk-global-primary-background, #1e87f0);
+  border-color: var(--uk-global-primary-background, #1769c4);
 }
 
 .chq-opcion--activa {
-  border-color: var(--uk-global-primary-background, #1e87f0);
-  background-color: rgba(30, 135, 240, 0.06);
+  border-color: var(--uk-global-primary-background, #1769c4);
+  background-color: rgba(23, 105, 196, 0.06);
 }
 
 /* Los textos los escribe el admin en un textarea: pre-line respeta sus
@@ -35,7 +35,7 @@
 .chq-aviso {
   white-space: pre-line;
   padding: 12px 16px;
-  border-left: 4px solid #f0506e;
+  border-left: 4px solid #c8193c;
   border-radius: 4px;
   background: rgba(240, 80, 110, 0.06);
   font-size: 0.9rem;
