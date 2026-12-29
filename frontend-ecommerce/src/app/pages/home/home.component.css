@@ -2,6 +2,14 @@
 
 .hero-v2 { overflow: hidden; }
 
+/* Alto reservado desde el primer pintado. UIkit recién escribe el alto del
+   slideshow cuando se inicializa; hasta entonces la lista medía 0 px y todo
+   lo de abajo subía y volvía a bajar (CLS ~0,98 en escritorio). En celular
+   ya lo fijan las reglas con !important de más abajo. */
+/* Mismo cálculo que UIkit (proporción 16:9 acotada por minHeight 620 y
+   maxHeight 720 en home.component.ts): si se cambia allá, cambiar acá. */
+.hero-v2 .uk-slideshow-items { min-height: clamp(620px, 56.25vw, 720px); }
+
 .hero-v2-slide {
   min-height: 620px;
   overflow: hidden;
@@ -1403,7 +1411,7 @@
 }
 
 .tm-esqueleto-hero {
-  min-height: 620px;
+  min-height: clamp(620px, 56.25vw, 720px);
   background: #eef1f4;
 }
 

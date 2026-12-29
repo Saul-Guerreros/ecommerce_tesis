@@ -1,4 +1,4 @@
-import { Component, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { Component, NgZone, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { ConsentimientoService } from '../../../core/services/consentimiento.service';
@@ -36,9 +36,14 @@ export class BannerCookiesComponent {
   terceros = false;
 
   constructor() {
+    // afterNextRender corre FUERA de la zona de Angular: un signal cambiado
+    // ahí no repinta la vista en Angular 17, y el aviso quedaba oculto hasta
+    // que otra cosa (una respuesta HTTP, un clic) disparara el repintado.
+    // Por eso el cambio se hace con zone.run().
+    const zone = inject(NgZone);
     afterNextRender(() => {
       const fuentes = (document as Document & { fonts?: FontFaceSet }).fonts;
-      const mostrar = () => setTimeout(() => this.listo.set(true), 300);
+      const mostrar = () => setTimeout(() => zone.run(() => this.listo.set(true)), 300);
       fuentes?.ready ? fuentes.ready.then(mostrar, mostrar) : mostrar();
     });
 

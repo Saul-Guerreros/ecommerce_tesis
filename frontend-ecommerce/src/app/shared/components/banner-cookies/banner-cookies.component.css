@@ -2,7 +2,10 @@
   position: fixed;
   left: 16px;
   bottom: 16px;
-  z-index: 1100; /* por encima del widget de chat y del comparador */
+  /* Por encima del chat (980) y del comparador (970), pero debajo de los
+     menús laterales de UIkit (1000): antes los tapaba y en celular no se
+     podía tocar Nosotros, Contacto ni Servicio técnico. */
+  z-index: 990;
   max-width: 520px;
   width: calc(100% - 32px);
 }
