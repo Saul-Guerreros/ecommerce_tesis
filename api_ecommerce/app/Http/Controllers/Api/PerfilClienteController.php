@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cliente\CambiarPasswordRequest;
 use App\Http\Requests\Cliente\EliminarCuentaRequest;
@@ -90,7 +91,7 @@ class PerfilClienteController extends Controller
                     Storage::disk('public')->delete($persona->per_avatar);
                 }
                 $persona->update([
-                    'per_avatar' => $request->file('avatar')->store('avatars', 'public'),
+                    'per_avatar' => app(OptimizadorImagen::class)->guardar($request->file('avatar'), 'avatars'),
                 ]);
             }
 

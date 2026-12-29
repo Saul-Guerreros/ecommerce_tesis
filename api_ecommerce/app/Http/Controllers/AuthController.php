@@ -28,13 +28,19 @@ use Tymon\JWTAuth\Exceptions\JWTException;
 class AuthController extends Controller
 {
     /**
-     * Cantidad de intentos fallidos consecutivos antes de bloquear la cuenta.
-     * El bloqueo actual es indefinido (requiere desbloqueo manual/administrativo).
+     * Bloqueo TEMPORAL por contraseña incorrecta: con MAX_INTENTOS_FALLIDOS
+     * fallos dentro de MINUTOS_BLOQUEO_TEMPORAL (sin un login exitoso en el
+     * medio), la cuenta no acepta contraseñas hasta MINUTOS_BLOQUEO_TEMPORAL
+     * después del último fallo. Se libera sola: así nadie puede dejar a un
+     * cliente sin acceso solo con conocer su correo.
      *
-     * Para agregar un bloqueo temporal en vez de indefinido, ver la nota al
-     * final de la clase (metodo intentarLogin y el comentario final).
+     * Se calcula desde intento_sesion (no cambia usu_estado). El estado
+     * BLOQUEADO queda solo para el bloqueo manual desde el panel.
+     * Además, el middleware throttle:login limita los intentos por IP.
      */
-    private const MAX_INTENTOS_FALLIDOS = 3;
+    private const MAX_INTENTOS_FALLIDOS = 5;
+    private const MINUTOS_BLOQUEO_TEMPORAL = 15;
+    private const OBS_PASSWORD_INCORRECTO = 'password incorrecto';
 
     // Vigencia de los tokens de token_verificacion segun su tipo
     private const MINUTOS_EXPIRACION_VERIFICACION_EMAIL = 60 * 48; // 48 horas
@@ -208,7 +214,8 @@ class AuthController extends Controller
 
         $codigo = $this->generarTokenVerificacion($usuario, TokenVerificacion::TIPO_RECUPERACION_PASSWORD, self::MINUTOS_EXPIRACION_RECUPERACION_PASSWORD);
 
-        Mail::to($usuario->usu_login)->send(new ForgotPasswordMail($usuario, $codigo));
+        // En cola (worker): el SMTP no demora la respuesta, igual que el registro.
+        Mail::to($usuario->usu_login)->queue(new ForgotPasswordMail($usuario, $codigo));
 
         return response()->json(['message' => 200]);
     }
@@ -219,7 +226,7 @@ class AuthController extends Controller
      */
     public function verified_code(Request $request)
     {
-        $tokenRow = $this->buscarTokenValido($request->code, TokenVerificacion::TIPO_RECUPERACION_PASSWORD);
+        $tokenRow = $this->buscarTokenRecuperacion($request);
 
         return response()->json(['message' => $tokenRow ? 200 : 403]);
     }
@@ -231,6 +238,7 @@ class AuthController extends Controller
     public function new_password(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'email' => 'required|email',
             'code' => 'required',
             'new_password' => 'required|min:8',
         ]);
@@ -239,7 +247,7 @@ class AuthController extends Controller
             return response()->json($validator->errors()->toJson(), 400);
         }
 
-        $tokenRow = $this->buscarTokenValido($request->code, TokenVerificacion::TIPO_RECUPERACION_PASSWORD);
+        $tokenRow = $this->buscarTokenRecuperacion($request);
 
         if (! $tokenRow) {
             return response()->json(['message' => 403]);
@@ -255,6 +263,10 @@ class AuthController extends Controller
 
         $usuario->update(['usu_passwd' => bcrypt($request->new_password)]);
         $tokenRow->update(['tkv_usado' => 1]);
+
+        // Quien recuperó la contraseña demostró ser el dueño del correo: este
+        // intento exitoso corta la racha de fallos y libera el bloqueo temporal.
+        $this->registrarIntento($usuario->usu_id, $usuario->usu_login, true, 'contraseña restablecida', $request);
 
         return response()->json(['message' => 200]);
     }
@@ -340,13 +352,21 @@ class AuthController extends Controller
             return $this->rechazarLogin('CUENTA_BLOQUEADA', 'Cuenta bloqueada. Contactá al administrador.', 423);
         }
 
+        // 2b. Bloqueo temporal: mientras dure, la contraseña ni se verifica,
+        //     así el bloqueo no sirve para seguir adivinándola.
+        $segundosBloqueo = $this->segundosBloqueoTemporal($usuario->usu_id);
+        if ($segundosBloqueo > 0) {
+            $this->registrarIntento($usuario->usu_id, $login, false, 'bloqueo temporal', $request);
+            return $this->rechazarPorBloqueoTemporal($segundosBloqueo);
+        }
+
         // 3. Contraseña ANTES que el rol: así "sin acceso" solo lo ve quien la conoce.
         if (! Hash::check($password, $usuario->usu_passwd)) {
-            $this->registrarIntento($usuario->usu_id, $login, false, 'password incorrecto', $request);
+            $this->registrarIntento($usuario->usu_id, $login, false, self::OBS_PASSWORD_INCORRECTO, $request);
 
-            if ($this->intentosFallidosConsecutivos($usuario->usu_id) >= self::MAX_INTENTOS_FALLIDOS) {
-                $usuario->update(['usu_estado' => Usuario::ESTADO_BLOQUEADO]);
-                return $this->rechazarLogin('CUENTA_BLOQUEADA', 'Cuenta bloqueada por demasiados intentos fallidos.', 423);
+            $segundosBloqueo = $this->segundosBloqueoTemporal($usuario->usu_id);
+            if ($segundosBloqueo > 0) {
+                return $this->rechazarPorBloqueoTemporal($segundosBloqueo);
             }
 
             return $this->rechazarLogin('CREDENCIALES_INVALIDAS', $mensajeCredenciales, 401, 'contraseña incorrecta');
@@ -510,26 +530,49 @@ class AuthController extends Controller
     }
 
     /**
-     * Cuenta cuantos intentos fallidos consecutivos tiene el usuario,
-     * mirando los ultimos intentos desde el mas reciente hacia atras hasta
-     * encontrar un intento exitoso (o quedarse sin intentos).
+     * Segundos que faltan para que termine el bloqueo temporal (0 = sin bloqueo).
+     *
+     * Cuenta las contraseñas incorrectas de los últimos MINUTOS_BLOQUEO_TEMPORAL
+     * posteriores al último login exitoso. Las fechas se comparan en SQL
+     * (LOCALTIMESTAMP), igual que las escribe el default de ise_creado, para
+     * no depender de la zona horaria de PHP.
      */
-    private function intentosFallidosConsecutivos(int $usuId): int
+    private function segundosBloqueoTemporal(int $usuId): int
     {
-        $intentos = IntentoSesion::where('ise_usuid', $usuId)
-            ->orderByDesc('ise_id')
-            ->limit(self::MAX_INTENTOS_FALLIDOS)
-            ->pluck('ise_result');
+        $minutos = self::MINUTOS_BLOQUEO_TEMPORAL;
 
-        $consecutivos = 0;
-        foreach ($intentos as $resultado) {
-            if ((int) $resultado === 1) {
-                break;
-            }
-            $consecutivos++;
+        $fila = IntentoSesion::query()
+            ->where('ise_usuid', $usuId)
+            ->where('ise_result', 0)
+            ->where('ise_obs', self::OBS_PASSWORD_INCORRECTO)
+            ->whereRaw("ise_creado >= LOCALTIMESTAMP - make_interval(mins => ?)", [$minutos])
+            ->where('ise_id', '>', function ($q) use ($usuId) {
+                $q->from('intento_sesion')
+                    ->selectRaw('COALESCE(MAX(ise_id), 0)')
+                    ->where('ise_usuid', $usuId)
+                    ->where('ise_result', 1);
+            })
+            ->selectRaw('COUNT(*) AS fallos')
+            ->selectRaw("FLOOR(EXTRACT(EPOCH FROM (MAX(ise_creado) + make_interval(mins => ?) - LOCALTIMESTAMP))) AS restante", [$minutos])
+            ->toBase()
+            ->first();
+
+        if (! $fila || (int) $fila->fallos < self::MAX_INTENTOS_FALLIDOS) {
+            return 0;
         }
 
-        return $consecutivos;
+        return max(0, (int) $fila->restante);
+    }
+
+    private function rechazarPorBloqueoTemporal(int $segundos)
+    {
+        $minutos = max(1, (int) ceil($segundos / 60));
+
+        return $this->rechazarLogin(
+            'CUENTA_BLOQUEADA_TEMPORAL',
+            "Demasiados intentos fallidos. Por seguridad, esperá {$minutos} minuto(s) o recuperá tu contraseña.",
+            423
+        )->header('Retry-After', (string) $segundos);
     }
 
     /**
@@ -554,10 +597,32 @@ class AuthController extends Controller
     }
 
     /**
+     * El código de recuperación tiene 6 dígitos: se busca SOLO entre los del
+     * usuario del correo indicado. Sin el correo, un atacante podría probar
+     * códigos al azar contra los tokens vigentes de todos los usuarios.
+     */
+    private function buscarTokenRecuperacion(Request $request): ?TokenVerificacion
+    {
+        $usuario = $request->filled('email')
+            ? Usuario::where('usu_login', (string) $request->input('email'))->first()
+            : null;
+
+        if (! $usuario) {
+            return null;
+        }
+
+        return $this->buscarTokenValido(
+            (string) $request->input('code'),
+            TokenVerificacion::TIPO_RECUPERACION_PASSWORD,
+            usuId: $usuario->usu_id
+        );
+    }
+
+    /**
      * @param  bool  $bloquear  SELECT ... FOR UPDATE (dentro de una transacción):
      *                          evita que dos clics simultáneos usen el mismo token.
      */
-    private function buscarTokenValido(?string $codigo, string $tipo, bool $bloquear = false): ?TokenVerificacion
+    private function buscarTokenValido(?string $codigo, string $tipo, bool $bloquear = false, ?int $usuId = null): ?TokenVerificacion
     {
         if (! $codigo) {
             return null;
@@ -565,6 +630,7 @@ class AuthController extends Controller
 
         return TokenVerificacion::where('tkv_tokhas', hash('sha256', $codigo))
             ->where('tkv_tipo', $tipo)
+            ->when($usuId !== null, fn ($q) => $q->where('tkv_usuid', $usuId))
             ->where('tkv_usado', 0)
             ->where('tkv_fecexp', '>', now())
             ->when($bloquear, fn ($q) => $q->lockForUpdate())
@@ -588,15 +654,4 @@ class AuthController extends Controller
         return response()->json($respuesta, $status);
     }
 
-    /*
-     * NOTA para implementar bloqueo por TIEMPO en vez de indefinido:
-     * 1) Agregar una columna nullable, p.ej. usu_bloqueado_hasta (TIMESTAMP),
-     *    a la migracion de `usuario`.
-     * 2) Al bloquear (arriba, en intentarLogin), en vez de solo cambiar
-     *    usu_estado, setear tambien: usu_bloqueado_hasta = now()->addMinutes(X).
-     * 3) Antes de validar la contrasena, si usu_estado == BLOQUEADO, revisar
-     *    si now() > usu_bloqueado_hasta; si ya paso, reactivar el usuario
-     *    (usu_estado = ACTIVO/INACTIVO segun corresponda) y dejar continuar
-     *    el login en vez de rechazarlo.
-     */
 }

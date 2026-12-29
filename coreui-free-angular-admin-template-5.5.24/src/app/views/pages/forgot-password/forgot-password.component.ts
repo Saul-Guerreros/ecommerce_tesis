@@ -86,6 +86,7 @@ export class ForgotPasswordComponent {
   }
 
   irAResetPassword(): void {
-    this.router.navigate(['/reset-password']);
+    // El código se valida junto con el correo: se pasa a la pantalla siguiente.
+    this.router.navigate(['/reset-password'], { queryParams: { email: this.form.value.email } });
   }
 }

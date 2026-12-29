@@ -95,6 +95,7 @@
 
         <!-- Resultados -->
         <div class="uk-width-expand@m resultados-col">
+          <h1 class="busqueda-titulo">{{ busqueda ? 'Resultados para “' + busqueda + '”' : 'Productos' }}</h1>
           <div class="resultados-header uk-flex uk-flex-middle uk-flex-between uk-flex-wrap">
             <div class="uk-margin-small-bottom uk-width-expand">
               <div class="uk-inline uk-width-1-1">
@@ -213,7 +214,7 @@
             @if (ultimaPagina > 1) {
               <ul class="uk-pagination uk-flex-center uk-margin-medium-top">
                 <li [class.uk-disabled]="paginaActual === 1">
-                  <a href="#" onclick="return false;" (click)="irAPagina(paginaActual - 1)"><span uk-pagination-previous></span></a>
+                  <a href="#" onclick="return false;" aria-label="Página anterior" (click)="irAPagina(paginaActual - 1)"><span uk-pagination-previous></span></a>
                 </li>
                 @for (p of paginas; track p) {
                   <li [class.uk-active]="paginaActual === p">
@@ -221,7 +222,7 @@
                   </li>
                 }
                 <li [class.uk-disabled]="paginaActual === ultimaPagina">
-                  <a href="#" onclick="return false;" (click)="irAPagina(paginaActual + 1)"><span uk-pagination-next></span></a>
+                  <a href="#" onclick="return false;" aria-label="Página siguiente" (click)="irAPagina(paginaActual + 1)"><span uk-pagination-next></span></a>
                 </li>
               </ul>
             }

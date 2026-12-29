@@ -14,6 +14,8 @@ import { AuthService } from '../service/auth.service';
 })
 export class NewPasswordComponent {
   @Input() code: any;
+  /** Correo del paso 1 (el código se valida junto con el correo). */
+  @Input() email = '';
 
   new_password = '';
   confirmacion = '';
@@ -38,8 +40,14 @@ export class NewPasswordComponent {
     }
 
     this.procesando = true;
-    this.authService.verifiedNewPassword({ new_password: this.new_password, code: this.code }).subscribe({
-      next: () => {
+    this.authService.verifiedNewPassword({ email: this.email.trim(), new_password: this.new_password, code: this.code }).subscribe({
+      next: (resp: any) => {
+        // El backend responde HTTP 200 con {message: 403} si el código venció.
+        if (resp?.message != 200) {
+          this.procesando = false;
+          this.toastr.error('El código no es válido o ya venció. Pedí uno nuevo.', 'No se pudo actualizar');
+          return;
+        }
         this.toastr.success('Tu contraseña se actualizó. Ya podés iniciar sesión.', 'Contraseña actualizada');
         this.router.navigateByUrl('/login');
       },

@@ -1,14 +1,14 @@
 @if (visible()) {
   <section class="cookies" role="dialog" aria-labelledby="cookies-titulo" aria-live="polite">
     <div class="cookies-caja">
-      <h4 id="cookies-titulo" class="cookies-titulo">Tu privacidad</h4>
+      <h2 id="cookies-titulo" class="cookies-titulo">Tu privacidad</h2>
 
       @if (!configurando()) {
         <p class="cookies-texto">
           Usamos almacenamiento local y cookies <strong>necesarias</strong> para la sesión, el carrito y los favoritos.
           Con tu permiso, también usamos un identificador anónimo para <strong>recomendarte productos</strong> y
           mejorar la tienda, y mostramos contenido de terceros como el mapa de Google.
-          <a routerLink="/politica-de-privacidad">Más información</a>.
+          <a routerLink="/politica-de-privacidad">Más información sobre privacidad</a>.
         </p>
         <div class="cookies-botones">
           <button class="uk-button cookies-btn" type="button" (click)="soloNecesarias()">Solo necesarias</button>

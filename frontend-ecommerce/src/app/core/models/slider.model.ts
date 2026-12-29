@@ -10,6 +10,8 @@ export interface SliderVitrina {
   enlace: string | null;
   color: string | null;
   imagen: string | null; // URL absoluta armada por el backend (asset('storage/...'))
+  /** Versión de 960 px para celulares (srcset). Puede faltar en imágenes viejas. */
+  imagen_movil?: string | null;
 }
 
 export interface SlidersHomeResponse {

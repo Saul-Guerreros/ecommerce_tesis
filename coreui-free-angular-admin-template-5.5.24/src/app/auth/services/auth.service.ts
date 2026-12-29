@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { Router } from '@angular/router';
 
 import { URL_SERVICIOS } from '../../config/config';
@@ -49,8 +49,8 @@ export class AuthService {
   /**
    * Paso 2: valida el código recibido por correo (sin cambiar aún la contraseña).
    */
-  verifyResetCode(code: string): Observable<{ message: number }> {
-    return this.http.post<{ message: number }>(`${this.apiUrl}/auth/verified_code`, { code });
+  verifyResetCode(email: string, code: string): Observable<{ message: number }> {
+    return this.http.post<{ message: number }>(`${this.apiUrl}/auth/verified_code`, { email, code });
   }
 
   /**
@@ -139,15 +139,28 @@ export class AuthService {
 
   /** Solicita el envío del código de recuperación al correo indicado */
   forgotPassword(email: string): Observable<MensajeResponse> {
-    return this.http.post<MensajeResponse>(`${this.apiUrl}/auth/forgot-password`, { email });
+    return this.http
+      .post<{ message: number }>(`${this.apiUrl}/auth/verified_email`, { email })
+      .pipe(map((res) => this.exigirExito(res)));
   }
 
   /** Establece la nueva contraseña usando el código recibido por correo */
-  resetPassword(code: string, new_password: string): Observable<MensajeResponse> {
-    return this.http.post<MensajeResponse>(`${this.apiUrl}/auth/reset-password`, {
-      code,
-      new_password
-    });
+  resetPassword(email: string, code: string, new_password: string): Observable<MensajeResponse> {
+    return this.http
+      .post<{ message: number }>(`${this.apiUrl}/auth/new_password`, { email, code, new_password })
+      .pipe(map((res) => this.exigirExito(res)));
+  }
+
+  /**
+   * Los endpoints de recuperación responden HTTP 200 con {message: 200 | 403}
+   * (contrato que usa la tienda). Un 403 se convierte en error del observable
+   * para que el componente lo maneje en `error`.
+   */
+  private exigirExito(res: { message: number }): MensajeResponse {
+    if (Number(res?.message) !== 200) {
+      throw { error: { message: 'El correo o el código no son válidos.' } };
+    }
+    return { message: 'ok' };
   }
 
   // ─────────────────── Verificación de sesión (guard) ───────────────────

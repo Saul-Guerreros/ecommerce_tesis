@@ -1,0 +1,18 @@
+<section class="uk-section uk-section-default">
+  <div class="uk-container uk-container-small uk-text-center no-encontrado">
+    <p class="no-encontrado-codigo" aria-hidden="true">404</p>
+    <h1 class="uk-h2">No encontramos esta página</h1>
+    <p class="uk-text-muted">
+      Puede que el enlace esté mal escrito o que el producto ya no esté publicado.
+    </p>
+
+    <form class="no-encontrado-buscador" role="search" (ngSubmit)="buscar()">
+      <label class="uk-hidden" for="buscar-404">Buscar productos</label>
+      <input id="buscar-404" class="uk-input" type="search" name="busqueda"
+             [(ngModel)]="busqueda" placeholder="¿Qué estás buscando?" autocomplete="off">
+      <button class="uk-button uk-button-primary" type="submit">Buscar</button>
+    </form>
+
+    <a class="uk-button uk-button-default" routerLink="/">Volver al inicio</a>
+  </div>
+</section>

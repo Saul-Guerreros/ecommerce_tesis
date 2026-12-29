@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Carrito;
 
+use App\Services\Imagen\OptimizadorImagen;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -106,7 +107,8 @@ class CarritoResource extends JsonResource{
             $relativa = substr($relativa, strlen('storage/'));
         }
 
-        return asset('storage/'.$relativa);
+        // Variante chica (480 px) si existe: el carrito muestra miniaturas.
+        return OptimizadorImagen::url($relativa, 480);
     }
     
 

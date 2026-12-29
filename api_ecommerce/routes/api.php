@@ -153,21 +153,24 @@ Route::group([
     'prefix' => 'auth'
  
 ], function ($router) {
-    Route::post('/register', [AuthController::class, 'register'])->name('register');
-    Route::post('/login', [AuthController::class, 'login'])->name('login');
-    Route::post('/login_ecommerce', [AuthController::class, 'login_ecommerce'])->name('login_ecommerce');
-    Route::post('/login_google', [AuthController::class, 'login_google'])->name('login_google');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:registro')->name('register');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+    Route::post('/login_ecommerce', [AuthController::class, 'login_ecommerce'])->middleware('throttle:login')->name('login_ecommerce');
+    Route::post('/login_google', [AuthController::class, 'login_google'])->middleware('throttle:login')->name('login_google');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::post('/refresh', [AuthController::class, 'refresh'])->name('refresh');
     Route::post('/me', [AuthController::class, 'me'])->name('me');
     Route::post('/verified_auth', [AuthController::class, 'verified_auth'])->name('verified_auth');
     Route::post('/vincular_cuenta', [VinculacionPresencialController::class, 'vincular'])->middleware('throttle:6,1')->name('vincular_cuenta');
 
-    Route::post('/verified_email', [AuthController::class, 'verified_email'])->name('verified_email');
-    Route::post('/verified_code', [AuthController::class, 'verified_code'])->name('verified_code');
-    Route::post('/new_password', [AuthController::class, 'new_password'])->name('new_password');
+    Route::post('/verified_email', [AuthController::class, 'verified_email'])->middleware('throttle:recuperacion')->name('verified_email');
+    Route::post('/verified_code', [AuthController::class, 'verified_code'])->middleware('throttle:recuperacion')->name('verified_code');
+    Route::post('/new_password', [AuthController::class, 'new_password'])->middleware('throttle:recuperacion')->name('new_password');
 
 });
+
+// Mapa del sitio para buscadores (robots.txt de la tienda lo declara).
+Route::get('sitemap.xml', \App\Http\Controllers\Api\SitemapController::class)->middleware('throttle:30,1');
 
 // Catálogo público paginado — consumido por ProductoPublicoService (URL_SERVICIOS/productos, sin prefijo).
 Route::get('productos', [VitrinaController::class, 'productos']);

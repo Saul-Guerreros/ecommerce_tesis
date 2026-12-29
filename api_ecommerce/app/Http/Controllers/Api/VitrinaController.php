@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Imagen\OptimizadorImagen;
+use App\Http\Resources\Tienda\ProductoPublicoResource;
 use App\Http\Controllers\Controller;
 use App\Models\Categoria;
 use App\Models\Discount\Discount;
@@ -21,7 +23,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use App\Models\Marca;
-use App\Http\Resources\product\ProductoResource;
 use App\Services\Catalogo\FichaTecnicaService;
 use App\Services\Catalogo\BusquedaService;
 use App\Services\Catalogo\ResultadoBusqueda;
@@ -155,17 +156,17 @@ class VitrinaController extends Controller
     // GET /api/productos — catálogo público paginado (ProductoPublicoService del storefront)
     public function productos(Request $request): JsonResponse
     {
-        $perPage = (int) ($request->query('per_page', 8));
+        // Tope: un per_page=500 cargaría todo el catálogo en una sola petición.
+        $perPage = min(max((int) $request->query('per_page', 8), 1), self::MAX_POR_PAGINA);
 
         $productos = Producto::query()
             ->whereHas('publicacionWeb', fn ($q) => $q->publicadas())
-            // `stock` se precarga porque ProductoResource deriva el inventario
-            // de esa relación (prd_stock ya no existe en la tabla producto).
-            ->with(['publicacionWeb.categoria', 'publicacionWeb.imagenes', 'stock'])
+            ->with(['publicacionWeb.categoria', 'publicacionWeb.imagenes'])
             ->orderByDesc('prd_id')
             ->paginate($perPage);
 
-            return ProductoResource::collection($productos)->response();
+        // Recurso público: sin campos internos (stock mínimo, proveedor, etc.).
+        return ProductoPublicoResource::collection($productos)->response();
     }
 
     // ---------------------------------------------------------------
@@ -582,7 +583,8 @@ class VitrinaController extends Controller
     {
         $imagen = $pub->imagenes->firstWhere('img_princi', 1) ?? $pub->imagenes->first();
 
-        return $imagen ? asset('storage/'.$imagen->img_url) : null;
+        // Las tarjetas se muestran a ~250 px: se sirve la variante de 480 px.
+        return $imagen ? OptimizadorImagen::url($imagen->img_url, 480) : null;
     }
 
     private function formatearSlider(Slider $slider): array
@@ -594,7 +596,9 @@ class VitrinaController extends Controller
             'label' => $slider->sld_label,
             'enlace' => $slider->enlaceTienda(),
             'color' => $slider->sld_color,
-            'imagen' => $slider->sld_imagen ? asset('storage/'.$slider->sld_imagen) : null,
+            'imagen' => OptimizadorImagen::url($slider->sld_imagen),
+            // Versión de 960 px para celulares (srcset en el frontend).
+            'imagen_movil' => OptimizadorImagen::url($slider->sld_imagen, 960),
         ];
     }
 
@@ -604,6 +608,7 @@ class VitrinaController extends Controller
 
     /** Cuántos productos se muestran en "También te puede gustar". */
     private const RELACIONADOS_LIMITE = 8;
+    private const MAX_POR_PAGINA = 48;
 
     /**
      * Relacionados como en un ecommerce real:
@@ -1061,7 +1066,7 @@ class VitrinaController extends Controller
                     'cat_id' => $cat->cat_id,
                     'cat_nombre' => $cat->cat_nombre,
                     'cat_icono' => $cat->cat_icono,
-                    'cat_imagen' => $cat->cat_imagen? rtrim(config('app.url'), '/') . '/storage/' . $cat->cat_imagen: null,
+                    'cat_imagen' => OptimizadorImagen::url($cat->cat_imagen, 160),
                     'hijas' => ($hijasPorPadre->get($cat->cat_id) ?? collect())
                         ->filter(fn (Categoria $hija) => $tieneProductos($hija->cat_id))
                         ->map(fn (Categoria $hija) => [

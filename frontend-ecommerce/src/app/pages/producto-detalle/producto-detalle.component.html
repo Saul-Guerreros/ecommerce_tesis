@@ -79,7 +79,7 @@
     <svg viewBox="0 0 20 20" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="4 7 10 13 16 7"></polyline></svg>
   </button>
 </div>
-                <a class="pd-main-image" href="javascript:void(0)" (click)="abrirZoom()">
+                <a class="pd-main-image" href="#" (click)="abrirZoom(); $event.preventDefault()">
                   <img [src]="imagenActual" [alt]="producto.titulo" fetchpriority="high" loading="eager" />
                 </a>
               </div>
@@ -111,7 +111,7 @@
                   <span class="pd-star" uk-icon="icon: star; ratio: .7"></span>
                 </span>
 
-               <a href="javascript:void(0)" (click)="irAResenas()" class="pd-reviews-link">
+               <a href="#" (click)="irAResenas(); $event.preventDefault()" class="pd-reviews-link">
                   {{ producto.rating ? producto.rating + ' (' + (producto.total_resenas ?? 0) + ' ' + ((producto.total_resenas ?? 0) === 1 ? 'reseña' : 'reseñas') + ')' : 'Sin reseñas todavía' }}
                 </a>
               </div>
@@ -306,7 +306,7 @@
                     <span>{{ esp.atributo }}:</span> {{ esp.valor }}
                   </li>
                 </ul>
-                <a class="pd-specs-link" href="javascript:void(0)" (click)="verEspecificacionesCompletas()">
+                <a class="pd-specs-link" href="#" (click)="verEspecificacionesCompletas(); $event.preventDefault()">
                   Ver especificaciones completas
                   <span uk-icon="icon: chevron-down; ratio: .7;"></span>
                 </a>
@@ -374,8 +374,8 @@
             <div class="uk-grid-small uk-flex-middle uk-margin-bottom" uk-grid="">
               <h2 class="uk-width-expand uk-margin-remove">También te puede gustar</h2>
               <div class="uk-visible@m">
-                <a class="tm-slidenav" href="javascript:void(0)" uk-slidenav-previous="" uk-slider-item="previous"></a>
-                <a class="tm-slidenav" href="javascript:void(0)" uk-slidenav-next="" uk-slider-item="next"></a>
+                <a class="tm-slidenav" href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slider-item="previous"></a>
+                <a class="tm-slidenav" href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slider-item="next"></a>
               </div>
             </div>
 
@@ -409,8 +409,8 @@
     <a
       class="tm-zoom-arrow tm-zoom-arrow-left"
       *ngIf="galeria.length > 1"
-      href="javascript:void(0)"
-      (click)="zoomAnterior(); $event.stopPropagation()"
+      href="#"
+      (click)="zoomAnterior(); $event.stopPropagation(); $event.preventDefault()"
       uk-icon="icon: chevron-left; ratio: 2"
       aria-label="Imagen anterior"
     ></a>
@@ -425,8 +425,8 @@
     <a
       class="tm-zoom-arrow tm-zoom-arrow-right"
       *ngIf="galeria.length > 1"
-      href="javascript:void(0)"
-      (click)="zoomSiguiente(); $event.stopPropagation()"
+      href="#"
+      (click)="zoomSiguiente(); $event.stopPropagation(); $event.preventDefault()"
       uk-icon="icon: chevron-right; ratio: 2"
       aria-label="Imagen siguiente"
     ></a>

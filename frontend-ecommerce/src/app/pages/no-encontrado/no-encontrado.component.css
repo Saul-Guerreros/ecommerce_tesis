@@ -1,0 +1,18 @@
+.no-encontrado {
+  padding: 40px 0;
+}
+
+.no-encontrado-codigo {
+  margin: 0;
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+  color: #1e87f0;
+}
+
+.no-encontrado-buscador {
+  display: flex;
+  gap: 8px;
+  max-width: 480px;
+  margin: 24px auto;
+}

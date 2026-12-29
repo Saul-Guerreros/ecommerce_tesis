@@ -35,7 +35,7 @@
         <span class="rs-dist-bar"><span class="rs-dist-fill" [style.width.%]="porcentaje(n)"></span></span>
         <span class="rs-dist-count">{{ resumen.distribucion[n] || 0 }}</span>
       </button>
-      <a *ngIf="filtroEstrellas" href="javascript:void(0)" class="rs-link uk-text-small" (click)="filtrarPorEstrellas(filtroEstrellas)">
+      <a *ngIf="filtroEstrellas" href="#" class="rs-link uk-text-small" (click)="filtrarPorEstrellas(filtroEstrellas); $event.preventDefault()">
         Quitar filtro
       </a>
     </div>
@@ -197,13 +197,13 @@
 
     <ul class="uk-pagination uk-flex-center uk-margin-top" *ngIf="ultimaPagina > 1">
       <li [class.uk-disabled]="pagina === 1">
-        <a href="javascript:void(0)" (click)="cambiarPagina(pagina - 1)"><span uk-pagination-previous></span></a>
+        <a href="#" aria-label="Página anterior" (click)="cambiarPagina(pagina - 1); $event.preventDefault()"><span uk-pagination-previous></span></a>
       </li>
       <li *ngFor="let p of paginas" [class.uk-active]="p === pagina">
-        <a href="javascript:void(0)" (click)="cambiarPagina(p)">{{ p }}</a>
+        <a href="#" (click)="cambiarPagina(p); $event.preventDefault()">{{ p }}</a>
       </li>
       <li [class.uk-disabled]="pagina === ultimaPagina">
-        <a href="javascript:void(0)" (click)="cambiarPagina(pagina + 1)"><span uk-pagination-next></span></a>
+        <a href="#" aria-label="Página siguiente" (click)="cambiarPagina(pagina + 1); $event.preventDefault()"><span uk-pagination-next></span></a>
       </li>
     </ul>
   </ng-container>

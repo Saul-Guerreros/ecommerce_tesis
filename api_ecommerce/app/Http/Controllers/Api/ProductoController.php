@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProductoRequest;
 use App\Http\Requests\UpdateProductoRequest;
@@ -127,7 +128,7 @@ class ProductoController extends Controller
         $producto->loadMissing('publicacionWeb.imagenes');
 
         foreach ($producto->publicacionWeb?->imagenes ?? [] as $imagen) {
-            Storage::disk('public')->delete($imagen->img_url);
+            OptimizadorImagen::eliminar($imagen->img_url);
         }
 
         $producto->delete();

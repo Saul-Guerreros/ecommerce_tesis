@@ -19,7 +19,13 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    // Solo los orígenes propios. La tienda y el panel se sirven desde el mismo
+    // dominio que la API (mismo origen), así que en producción alcanza con él.
+    // Varios orígenes: separados por coma en CORS_ALLOWED_ORIGINS.
+    'allowed_origins' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:4200,http://localhost:4201,http://127.0.0.1:4200'))
+    ))),
 
     'allowed_origins_patterns' => [],
 

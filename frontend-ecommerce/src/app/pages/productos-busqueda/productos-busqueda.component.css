@@ -235,3 +235,9 @@
     padding-bottom: 80px;
   }
 }
+/* h1 de la página (antes no tenía): da contexto al usuario y al buscador. */
+.busqueda-titulo {
+  margin: 0 0 12px;
+  font-size: 1.4rem;
+  line-height: 1.3;
+}

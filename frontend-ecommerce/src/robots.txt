@@ -1,0 +1,22 @@
+# Z Informática: páginas públicas indexables; las de cuenta y compra no.
+User-agent: *
+Disallow: /perfil-del-cliente
+Disallow: /carrito-de-compra
+Disallow: /proceso-de-pago
+Disallow: /checkout-credito
+Disallow: /pedido-resultado
+Disallow: /mis-pedidos
+Disallow: /mis-cuotas
+Disallow: /mis-servicios
+Disallow: /mis-solicitudes-credito
+Disallow: /solicitar-credito
+Disallow: /solicitud-enviada
+Disallow: /login
+Disallow: /register
+Disallow: /cambiar-credenciales
+Disallow: /vincular-cuenta
+Disallow: /admin/
+Disallow: /api/
+
+# La API genera el mapa del sitio con las publicaciones activas.
+Sitemap: https://zinformatica.columbiatcc.online/api/sitemap.xml

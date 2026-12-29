@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { ConsentimientoService } from '../../../core/services/consentimiento.service';
@@ -19,13 +19,29 @@ import { ConsentimientoService } from '../../../core/services/consentimiento.ser
 export class BannerCookiesComponent {
   readonly consentimiento = inject(ConsentimientoService);
 
-  readonly visible = computed(() => !this.consentimiento.decidido() || this.consentimiento.panelAbierto());
+  /**
+   * El aviso se muestra recién cuando la página ya pintó y la fuente cargó.
+   * Si aparece antes, el cambio de fuente lo reacomoda y la caja "salta"
+   * (Lighthouse medía CLS 0,71 solo por este aviso). Un elemento fijo que
+   * aparece no cuenta como salto; uno que se mueve, sí.
+   */
+  private readonly listo = signal(false);
+
+  readonly visible = computed(
+    () => this.listo() && (!this.consentimiento.decidido() || this.consentimiento.panelAbierto())
+  );
   readonly configurando = signal(false);
 
   analitica = false;
   terceros = false;
 
   constructor() {
+    afterNextRender(() => {
+      const fuentes = (document as Document & { fonts?: FontFaceSet }).fonts;
+      const mostrar = () => setTimeout(() => this.listo.set(true), 300);
+      fuentes?.ready ? fuentes.ready.then(mostrar, mostrar) : mostrar();
+    });
+
     // Al abrir las preferencias se muestran las opciones con la elección actual.
     effect(() => {
       if (this.consentimiento.panelAbierto()) {

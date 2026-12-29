@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePublicacionWebRequest;
 use App\Http\Resources\PublicacionWebResource;
@@ -162,7 +163,7 @@ private function guardarVitrina(PublicacionWeb $publicacion, Request $request): 
 
         abort_if($imagen->img_pubid !== $publicacion->pub_id, 404);
 
-        Storage::disk('public')->delete($imagen->img_url);
+        OptimizadorImagen::eliminar($imagen->img_url);
         $imagen->delete();
 
         return response()->json([
@@ -180,7 +181,7 @@ private function guardarVitrina(PublicacionWeb $publicacion, Request $request): 
         $tieneImagenPrincipal = $publicacion->imagenes()->where('img_princi', 1)->exists();
 
         foreach ($request->file('imagenes') as $index => $archivo) {
-            $ruta = $archivo->store('productos', 'public');
+            $ruta = app(OptimizadorImagen::class)->guardar($archivo, 'productos');
 
             ImagenProducto::create([
                 'img_pubid'  => $publicacion->pub_id,

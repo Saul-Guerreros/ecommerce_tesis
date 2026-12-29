@@ -83,3 +83,8 @@
     flex: 1 1 auto;
   }
 }
+
+/* Enlace dentro del texto: subrayado, no solo por color (accesibilidad). */
+.cookies-texto a {
+  text-decoration: underline;
+}

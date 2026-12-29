@@ -1,5 +1,6 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
-import { Component, HostListener, Inject, OnDestroy, OnInit, Renderer2 } from '@angular/core';
+import { Component, HostListener, Inject, OnDestroy, OnInit, Renderer2, inject } from '@angular/core';
+import { SeoService } from '../../core/services/seo.service';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Subject, Subscription, debounceTime } from 'rxjs';
@@ -70,6 +71,8 @@ export class ProductosBusquedaComponent implements OnInit, OnDestroy {
   private busquedaSub?: Subscription;
   private analisisSub?: Subscription;
 
+  private readonly seo = inject(SeoService);
+
   constructor(
     private route: ActivatedRoute,
     private filtroService: FiltroProductosService,
@@ -95,6 +98,10 @@ export class ProductosBusquedaComponent implements OnInit, OnDestroy {
     this.subs.add(
       this.route.queryParamMap.subscribe((params) => {
         this.busqueda = params.get('search') ?? '';
+        if (this.busqueda) {
+          // Cada búsqueda tiene su título, pero no se indexa (contenido duplicado).
+          this.seo.actualizar({ titulo: `Resultados para "${this.busqueda}"`, noindex: true });
+        }
 
         const categoriaParam = params.get('categoria');
         this.categoriasSeleccionadas = categoriaParam ? [Number(categoriaParam)] : [];

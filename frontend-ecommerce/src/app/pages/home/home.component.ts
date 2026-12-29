@@ -1,7 +1,5 @@
 import { RouterModule } from '@angular/router';
 import { DomSanitizer, SafeHtml, SafeStyle } from '@angular/platform-browser';
-import { Producto } from '../../core/models/producto.model';
-import { ProductoPublicoService } from '../../core/services/producto-publico.service';
 
 import { ProductoVitrina, SeleccionCompra } from '../../core/models/vitrina.model';
 import { CuoteroComponent } from '../../shared/components/cuotero/cuotero.component';
@@ -39,9 +37,13 @@ declare const UIkit: any;
 
 export class HomeComponent implements OnInit {
 
-  productosDestacados: Producto[] = [];
-  cargandoProductos = false;
-  
+  // Mientras cargan, el template reserva el alto de cada sección con un
+  // esqueleto: así el contenido no empuja la página cuando llega (CLS).
+  cargandoSliders = true;
+  cargandoVitrina = true;
+  cargandoCategorias = true;
+  readonly ESQUELETO_TARJETAS = [1, 2, 3, 4];
+  readonly ESQUELETO_CATEGORIAS = [1, 2, 3, 4, 5, 6];
 
   // Secciones manuales de la vitrina del home (GET /api/tienda/home).
   destacados: ProductoVitrina[] = [];
@@ -70,7 +72,6 @@ export class HomeComponent implements OnInit {
   
 	
 	constructor(
-		private productoPublicoService: ProductoPublicoService,
 		private vitrinaHomeService: VitrinaHomeService,
 		private sliderPublicoService: SliderPublicoService,
 		private sanitizer: DomSanitizer,
@@ -86,7 +87,6 @@ export class HomeComponent implements OnInit {
 	}
 
  ngOnInit(): void {
-    this.cargarProductosPublicados();
     this.cargarVitrinaHome();
     this.cargarSliders();
     this.cargarCategoriasHome();
@@ -96,6 +96,7 @@ export class HomeComponent implements OnInit {
 cargarVitrinaHome(): void {
   this.vitrinaHomeService.obtener(12).subscribe({
     next: (res) => {
+      this.cargandoVitrina = false;
       this.nuevos = res.data.nuevos;
       this.destacados = res.data.destacados;
       this.trending = res.data.trending;
@@ -104,6 +105,7 @@ cargarVitrinaHome(): void {
       this.ofertaDelDia = res.data.oferta_del_dia;
     },
     error: () => {
+      this.cargandoVitrina = false;
       this.nuevos = [];
       this.destacados = [];
       this.trending = [];
@@ -117,8 +119,14 @@ cargarVitrinaHome(): void {
 /** Categorías de nivel 1 con productos publicados (mismo origen que el mega menú). */
   cargarCategoriasHome(): void {
     this.homeService.menus().subscribe({
-      next: (resp: any) => (this.categoriasHome = resp?.data ?? []),
-      error: () => (this.categoriasHome = []),
+      next: (resp: any) => {
+        this.categoriasHome = resp?.data ?? [];
+        this.cargandoCategorias = false;
+      },
+      error: () => {
+        this.categoriasHome = [];
+        this.cargandoCategorias = false;
+      },
     });
   }
   
@@ -183,6 +191,7 @@ cargarVitrinaHome(): void {
         // null). Se normaliza a [] para que los *ngIf del template nunca
         // lean .length sobre undefined.
         const data = res?.data;
+        this.cargandoSliders = false;
         this.slidersPrincipales = data?.principales ?? [];
         this.slidersSecundariosIzquierda = data?.secundarios_izquierda ?? [];
         this.slidersSecundariosDerecha = data?.secundarios_derecha ?? [];
@@ -190,6 +199,7 @@ cargarVitrinaHome(): void {
         this.inicializarHero();
       },
       error: () => {
+        this.cargandoSliders = false;
         this.slidersPrincipales = [];
         this.slidersSecundariosIzquierda = [];
         this.slidersSecundariosDerecha = [];
@@ -248,6 +258,16 @@ cargarVitrinaHome(): void {
       return slider.imagen;
     }
     return `${URL_BACKEND.replace(/\/$/, '')}/${slider.imagen.replace(/^\//, '')}`;
+  }
+
+  /** srcset del hero: el celular baja la versión de 960 px, no la de 1920. */
+  srcsetSlider(slider: SliderVitrina): string | null {
+    if (!slider.imagen || !slider.imagen_movil || slider.imagen_movil === slider.imagen) {
+      return null;
+    }
+    const absoluta = (u: string) =>
+      u.startsWith('http') ? u : `${URL_BACKEND.replace(/\/$/, '')}/${u.replace(/^\//, '')}`;
+    return `${absoluta(slider.imagen_movil)} 960w, ${absoluta(slider.imagen)} 1920w`;
   }
 
   enlaceSlider(slider: SliderVitrina): string {
@@ -314,20 +334,6 @@ cargarVitrinaHome(): void {
     return `${URL_BACKEND.replace(/\/$/, '')}/${producto.imagen.replace(/^\//, '')}`;
   }
 
-  cargarProductosPublicados(): void {
-    this.cargandoProductos = true;
-    this.productoPublicoService.listarPublicados(8).subscribe({
-      next: (res) => {
-        this.productosDestacados = res.data;
-        this.cargandoProductos = false;
-      },
-      error: () => {
-        // si falla, la sección simplemente queda vacía en vez de romper la home
-        this.productosDestacados = [];
-        this.cargandoProductos = false;
-      }
-    });
-  }
   
     /**
    * Decide si el texto del banner va en blanco, calculando la luminancia
@@ -344,17 +350,6 @@ cargarVitrinaHome(): void {
     return (0.299 * r + 0.587 * g + 0.114 * b) < 140;
   }
 
-  imagenPrincipal(producto: Producto): string | null {
-    return this.productoPublicoService.imagenUrl(producto.publicacion_web?.imagen_principal);
-  }
-
-  precioMostrar(producto: Producto): number {
-    return producto.publicacion_web?.pub_prevta ?? producto.prd_precio;
-  }
-
-  tituloMostrar(producto: Producto): string {
-    return producto.publicacion_web?.pub_titulo ?? producto.prd_descri;
-  }
 
   // ---------------------------------------------------------------
   // Carrito
@@ -470,10 +465,6 @@ cargarVitrinaHome(): void {
       return errores[primerCampo]?.[0] ?? 'Intenta nuevamente.';
     }
     return err?.error?.message ?? 'Intenta nuevamente.';
-  }
-
-  trackByProducto(_index: number, producto: Producto): number {
-    return producto.prd_id;
   }
 
   trackByVitrina(_index: number, producto: ProductoVitrina): number {

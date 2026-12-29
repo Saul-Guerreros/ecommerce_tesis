@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Pedido;
 
+use App\Services\Imagen\OptimizadorImagen;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -58,6 +59,6 @@ class ProductoResumenResource extends JsonResource
             $relativa = substr($relativa, strlen('storage/'));
         }
 
-        return asset('storage/' . $relativa);
+        return OptimizadorImagen::url($relativa, 480);
     }
 }

@@ -18,6 +18,7 @@ import { CarritoUiService } from '../../core/services/carrito-ui.service';
 import { SolicitudCreditoService } from '../../core/services/solicitud-credito.service';
 import { ProductoCardComponent } from '../../shared/components/producto-card/producto-card.component';
 import { ActividadTiendaService } from '../../core/services/actividad-tienda.service';
+import { SeoService } from '../../core/services/seo.service';
 import { StockSucursalesModalComponent } from '../../shared/components/stock-sucursales-modal/stock-sucursales-modal.component';
 import { ResenasProductoComponent } from './resenas-producto/resenas-producto.component';
 import { ResumenResenas } from '../../core/models/resena.model';
@@ -118,6 +119,8 @@ export class ProductoDetalleComponent implements OnInit {
       setTimeout(() => this.actualizarFlechasMiniaturas());
     }
   }
+  private readonly seo = inject(SeoService);
+
   constructor(
     private route: ActivatedRoute,
     private productoDetalleService: ProductoDetalleService,
@@ -169,6 +172,7 @@ export class ProductoDetalleComponent implements OnInit {
         this.cuotaElegidaN = null;
         this.tabActiva = 'descripcion';
         this.cargando = false;
+        this.actualizarSeo();
         this.actividad.registrarVista(slug);
         if (typeof window !== 'undefined') {
           window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -183,7 +187,41 @@ export class ProductoDetalleComponent implements OnInit {
         console.error('Error cargando producto:', err);
         this.cargando = false;
         this.noEncontrado = true;
+        this.seo.actualizar({ titulo: 'Producto no encontrado', noindex: true });
       },
+    });
+  }
+
+  /** Título, descripción e imagen para buscadores y para compartir el enlace. */
+  private actualizarSeo(): void {
+    const p = this.producto;
+    if (!p) return;
+
+    const imagen = this.galeria.length ? this.seo.absoluta(this.resolverImagen(this.galeria[0])) : null;
+    const descripcion =
+      this.descripcion ||
+      `${p.titulo}${p.marca ? ' ' + p.marca : ''}. Comprá online en Z Informática con cuotas y retiro en sucursal.`;
+
+    this.seo.actualizar({ titulo: p.titulo, descripcion, imagen, tipo: 'product' });
+
+    // schema.org/Product: Google puede mostrar precio, stock y estrellas.
+    this.seo.jsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: p.titulo,
+      sku: p.sku,
+      ...(p.marca ? { brand: { '@type': 'Brand', name: p.marca } } : {}),
+      ...(imagen ? { image: [imagen] } : {}),
+      offers: {
+        '@type': 'Offer',
+        price: p.precio_final,
+        priceCurrency: 'PYG',
+        url: this.seo.absoluta(`/producto/${this.slugActual}`),
+        availability: this.sinStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      },
+      ...(p.rating && p.total_resenas
+        ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: p.rating, reviewCount: p.total_resenas } }
+        : {}),
     });
   }
 

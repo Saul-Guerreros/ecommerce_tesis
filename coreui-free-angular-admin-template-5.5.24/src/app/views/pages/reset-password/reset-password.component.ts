@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { NgIf } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   FormBuilder,
@@ -59,6 +59,7 @@ export class ResetPasswordComponent {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   loading = false;
   errorMsg: string | null = null;
@@ -66,6 +67,7 @@ export class ResetPasswordComponent {
 
   form = this.fb.group(
     {
+      email: [this.route.snapshot.queryParamMap.get('email') ?? '', [Validators.required, Validators.email]],
       code: ['', [Validators.required]],
       new_password: ['', [Validators.required, Validators.minLength(8)]],
       confirm_password: ['', [Validators.required]]
@@ -82,9 +84,9 @@ export class ResetPasswordComponent {
     this.loading = true;
     this.errorMsg = null;
 
-    const { code, new_password } = this.form.value;
+    const { email, code, new_password } = this.form.value;
 
-    this.authService.resetPassword(code!, new_password!).subscribe({
+    this.authService.resetPassword(email!, code!, new_password!).subscribe({
       next: () => {
         this.loading = false;
         this.exito = true;

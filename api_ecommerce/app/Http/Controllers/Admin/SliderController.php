@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Models\Categoria;
 use App\Models\Discount\Discount;
@@ -117,7 +118,7 @@ class SliderController extends Controller
         }
 
         if ($request->hasFile('image')) {
-            $data['sld_imagen'] = Storage::disk('public')->putFile('sliders', $request->file('image'));
+            $data['sld_imagen'] = app(OptimizadorImagen::class)->guardar($request->file('image'), 'sliders');
         }
 
         $slider = Slider::create($data);
@@ -161,9 +162,9 @@ class SliderController extends Controller
 
         if ($request->hasFile('image')) {
             if ($slider->sld_imagen) {
-                Storage::disk('public')->delete($slider->sld_imagen);
+                OptimizadorImagen::eliminar($slider->sld_imagen);
             }
-            $data['sld_imagen'] = Storage::disk('public')->putFile('sliders', $request->file('image'));
+            $data['sld_imagen'] = app(OptimizadorImagen::class)->guardar($request->file('image'), 'sliders');
         }
 
         $slider->update($data);

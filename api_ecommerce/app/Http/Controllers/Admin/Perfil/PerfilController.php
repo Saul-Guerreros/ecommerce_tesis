@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Perfil;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cliente\CambiarPasswordRequest;
 use App\Http\Requests\Perfil\PerfilRequest;
@@ -44,7 +45,7 @@ class PerfilController extends Controller
         $data = $request->validated();
         $avatarAnterior = $persona->per_avatar;
         $avatarNuevo = $request->hasFile('avatar')
-            ? $request->file('avatar')->store('avatars', 'public')
+            ? app(OptimizadorImagen::class)->guardar($request->file('avatar'), 'avatars')
             : null;
 
         try {

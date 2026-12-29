@@ -141,10 +141,13 @@ export class LoginComponent implements OnInit {
 
     this.procesando = false;
 
-    if (resp?.status === 423) {
+    // 423 = cuenta bloqueada (manual o temporal); 429 = demasiados intentos.
+    // El backend manda el mensaje con el tiempo de espera.
+    if (resp?.status === 423 || resp?.status === 429) {
+      const temporal = resp.status === 429 || resp.error?.codigo === 'CUENTA_BLOQUEADA_TEMPORAL';
       this.toastr.error(
         resp.error?.error || 'Tu cuenta fue bloqueada. Contactá al soporte.',
-        'Cuenta bloqueada'
+        temporal ? 'Esperá un momento' : 'Cuenta bloqueada'
       );
       return;
     }

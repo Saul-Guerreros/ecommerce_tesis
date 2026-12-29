@@ -38,6 +38,8 @@
                 fetchpriority="high"
                 loading="eager"
                 [src]="imagenSlider(slider)"
+                [attr.srcset]="srcsetSlider(slider)"
+                sizes="(max-width: 959px) 90vw, 50vw"
               />
             </div>
           </div>
@@ -45,10 +47,13 @@
       </div>
     </li>
   </ul>
-  <a class="hero-v2-arrow hero-v2-arrow-prev" href="#" uk-slidenav-previous="" uk-slideshow-item="previous"></a>
-  <a class="hero-v2-arrow hero-v2-arrow-next" href="#" uk-slidenav-next="" uk-slideshow-item="next"></a>
+  <a class="hero-v2-arrow hero-v2-arrow-prev" href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slideshow-item="previous"></a>
+  <a class="hero-v2-arrow hero-v2-arrow-next" href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slideshow-item="next"></a>
   <div class="hero-v2-dots"><ul class="uk-slideshow-nav uk-dotnav"></ul></div>
 </section>
+<!-- Mientras llegan los banners se reserva el alto del hero: sin esto, la
+     página entera bajaba ~620 px al aparecer (CLS). -->
+<section class="hero-v2 tm-esqueleto-hero" *ngIf="cargandoSliders" aria-hidden="true"></section>
 
         <!-- USP / trust bar -->
         <section class="uk-section uk-section-default uk-section-small uk-padding-remove-top" style="padding-top:0;">
@@ -76,6 +81,18 @@
           </div>
         </section>
                <!-- category grid: categorías principales reales (nivel 1) -->
+        @if (cargandoCategorias) {
+          <section class="uk-section uk-section-default uk-section-small" aria-hidden="true">
+            <div class="uk-container">
+              <div class="tm-esqueleto tm-esqueleto-titulo"></div>
+              <div class="uk-grid-small uk-flex-center uk-child-width-1-2 uk-child-width-1-3@s uk-child-width-1-6@m" uk-grid>
+                @for (i of ESQUELETO_CATEGORIAS; track i) {
+                  <div><div class="tm-esqueleto tm-esqueleto-categoria"></div></div>
+                }
+              </div>
+            </div>
+          </section>
+        }
         @if (categoriasHome.length > 0) {
           <section class="uk-section uk-section-default uk-section-small">
             <div class="uk-container">
@@ -131,7 +148,13 @@
 		 <!-- Sistema inteligente de recomendación -->
         <section class="uk-section uk-section-default uk-section-small">
           <div class="uk-container">
-            <app-recomendaciones [tipo]="'para-ti'" titulo="Recomendado para vos" [limite]="8"></app-recomendaciones>
+            <!-- Se carga al acercarse a la pantalla: su JS y su petición no
+                 compiten con el contenido de arriba. El placeholder reserva el alto. -->
+            @defer (on viewport; prefetch on idle) {
+              <app-recomendaciones [tipo]="'para-ti'" titulo="Recomendado para vos" [limite]="8"></app-recomendaciones>
+            } @placeholder {
+              <div class="tm-esqueleto-recomendaciones" aria-hidden="true"></div>
+            }
           </div>
         </section>
         <!-- Trending Products -->
@@ -142,10 +165,13 @@
     </div>
 
     <div class="uk-card uk-card-default tm-ignore-container">
+<div class="tm-esqueleto-fila" *ngIf="cargandoVitrina" aria-hidden="true">
+        <div class="tm-esqueleto tm-esqueleto-tarjeta" *ngFor="let i of ESQUELETO_TARJETAS"></div>
+      </div>
       <div uk-slider="finite: true" *ngIf="trending.length > 0">
   <div class="uk-position-relative">
     <div class="uk-grid-small uk-flex-middle" uk-grid="">
-      <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" uk-slider-item="previous"></a></div>
+      <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slider-item="previous"></a></div>
       <div class="uk-width-expand uk-slider-container">
        <ul class="uk-slider-items uk-grid tm-vitrina uk-child-width-1-2 uk-child-width-1-3@s uk-child-width-1-4@m uk-grid-medium" uk-grid="">
           <li *ngFor="let producto of trending; trackBy: trackByVitrina">
@@ -191,13 +217,13 @@
           </li>
         </ul>
       </div>
-      <div class="uk-visible@m"><a href="#" uk-slidenav-next="" uk-slider-item="next"></a></div>
+      <div class="uk-visible@m"><a href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slider-item="next"></a></div>
     </div>
     <ul class="uk-slider-nav uk-dotnav uk-flex-center uk-margin-medium-top uk-hidden@m"></ul>
   </div>
 </div>
 
-<div *ngIf="trending.length === 0" class="uk-text-center uk-text-meta uk-padding">
+<div *ngIf="!cargandoVitrina && trending.length === 0" class="uk-text-center uk-text-meta uk-padding">
   Todavía no hay productos en tendencia.
 </div>
           
@@ -310,10 +336,13 @@
       <!-- <a class="uk-button uk-button-primary" href="catalog.html">Ver todas las ofertas<span class="uk-margin-small-left" uk-icon="icon: chevron-right; ratio: .75;"></span></a> -->
     </div>
 
+    <div class="tm-esqueleto-fila" *ngIf="cargandoVitrina" aria-hidden="true">
+      <div class="tm-esqueleto tm-esqueleto-tarjeta" *ngFor="let i of ESQUELETO_TARJETAS"></div>
+    </div>
     <div uk-slider="finite: true" *ngIf="ofertaDelDia.length > 0">
       <div class="uk-position-relative">
         <div class="uk-grid-small uk-flex-middle" uk-grid="">
-          <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" uk-slider-item="previous"></a></div>
+          <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slider-item="previous"></a></div>
           <div class="uk-width-expand uk-slider-container">
            <ul class="uk-slider-items uk-grid tm-vitrina uk-child-width-1-2 uk-child-width-1-3@s uk-child-width-1-4@m uk-grid-medium" uk-grid="">
               <li *ngFor="let producto of ofertaDelDia; trackBy: trackByVitrina">
@@ -357,13 +386,13 @@
               </li>
             </ul>
           </div>
-          <div class="uk-visible@m"><a href="#" uk-slidenav-next="" uk-slider-item="next"></a></div>
+          <div class="uk-visible@m"><a href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slider-item="next"></a></div>
         </div>
         <ul class="uk-slider-nav uk-dotnav uk-flex-center uk-margin-medium-top uk-hidden@m"></ul>
       </div>
     </div>
 
-    <div *ngIf="ofertaDelDia.length === 0" class="uk-text-center uk-text-meta uk-padding">
+    <div *ngIf="!cargandoVitrina && ofertaDelDia.length === 0" class="uk-text-center uk-text-meta uk-padding">
       Todavía no hay ofertas del día activas.
     </div>
   </div>
@@ -477,10 +506,13 @@
       <h2 class="uk-margin-remove">Recién llegados</h2>
       <a class="uk-link-muted uk-text-uppercase tm-link-to-all uk-visible@s" routerLink="/productos-busqueda"><span>Ver todo</span><span uk-icon="icon: chevron-right; ratio: .75;"></span></a>
     </div>
+    <div class="tm-esqueleto-fila" *ngIf="cargandoVitrina" aria-hidden="true">
+      <div class="tm-esqueleto tm-esqueleto-tarjeta" *ngFor="let i of ESQUELETO_TARJETAS"></div>
+    </div>
     <div uk-slider="finite: true" *ngIf="nuevos.length > 0">
       <div class="uk-position-relative">
         <div class="uk-grid-small uk-flex-middle" uk-grid="">
-          <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" uk-slider-item="previous"></a></div>
+          <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slider-item="previous"></a></div>
           <div class="uk-width-expand uk-slider-container">
            <ul class="uk-slider-items uk-grid tm-vitrina uk-child-width-1-2 uk-child-width-1-3@s uk-child-width-1-4@m uk-grid-medium" uk-grid="">
               <li *ngFor="let producto of nuevos; trackBy: trackByVitrina">
@@ -518,12 +550,12 @@
               </li>
             </ul>
           </div>
-          <div class="uk-visible@m"><a href="#" uk-slidenav-next="" uk-slider-item="next"></a></div>
+          <div class="uk-visible@m"><a href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slider-item="next"></a></div>
         </div>
       </div>
       <ul class="uk-slider-nav uk-dotnav uk-flex-center uk-margin-medium-top uk-hidden@m"></ul>
     </div>
-    <div *ngIf="nuevos.length === 0" class="uk-text-center uk-text-meta uk-padding">
+    <div *ngIf="!cargandoVitrina && nuevos.length === 0" class="uk-text-center uk-text-meta uk-padding">
       Todavía no hay productos nuevos publicados.
     </div>
   </div>
@@ -540,7 +572,7 @@
                 <h3 class="uk-h4 uk-margin-remove-bottom">Productos en oferta</h3>
                 <ul class="uk-list uk-margin-remove">
                   <li class="uk-flex" style="gap:14px;padding:10px 0;border-bottom:1px solid #eee;" *ngFor="let producto of enOferta; trackBy: trackByVitrina">
-                     <a class="uk-flex-none" style="width:64px;" [routerLink]="['/producto', producto.slug]"><img [alt]="producto.titulo" decoding="async" loading="lazy" [src]="imagenVitrina(producto)" style="width:64px;height:64px;object-fit:contain;" /></a>
+                     <a class="uk-flex-none" style="width:64px;" [routerLink]="['/producto', producto.slug]"><img [alt]="producto.titulo" decoding="async" loading="lazy" [src]="imagenVitrina(producto)" width="64" height="64" style="width:64px;height:64px;object-fit:contain;" /></a>
                     <div>
                       <div class="uk-text-meta uk-text-xsmall">{{ producto.categoria }}</div>
                       <h4 class="uk-margin-remove uk-text-small"><a class="uk-link-heading" [routerLink]="['/producto', producto.slug]">{{ producto.titulo }}</a></h4>
@@ -560,7 +592,7 @@
                 <ul class="uk-list uk-margin-remove">
                   <li class="uk-flex" style="gap:14px;padding:10px 0;border-bottom:1px solid #eee;" *ngFor="let producto of destacados; trackBy: trackByVitrina">
                    
-				    <a class="uk-flex-none" style="width:64px;" [routerLink]="['/producto', producto.slug]"><img [alt]="producto.titulo" decoding="async" loading="lazy" [src]="imagenVitrina(producto)" style="width:64px;height:64px;object-fit:contain;" /></a>
+				    <a class="uk-flex-none" style="width:64px;" [routerLink]="['/producto', producto.slug]"><img [alt]="producto.titulo" decoding="async" loading="lazy" [src]="imagenVitrina(producto)" width="64" height="64" style="width:64px;height:64px;object-fit:contain;" /></a>
                     <div>
                       <div class="uk-text-meta uk-text-xsmall">{{ producto.categoria }}</div>
                       <h4 class="uk-margin-remove uk-text-small"><a class="uk-link-heading" [routerLink]="['/producto', producto.slug]">{{ producto.titulo }}</a></h4>
@@ -577,7 +609,7 @@
                 <ul class="uk-list uk-margin-remove">
                   <li class="uk-flex" style="gap:14px;padding:10px 0;border-bottom:1px solid #eee;" *ngFor="let producto of masVendidos; trackBy: trackByVitrina">
                    
-			     <a class="uk-flex-none" style="width:64px;" [routerLink]="['/producto', producto.slug]"><img [alt]="producto.titulo" decoding="async" loading="lazy" [src]="imagenVitrina(producto)" style="width:64px;height:64px;object-fit:contain;" /></a>
+			     <a class="uk-flex-none" style="width:64px;" [routerLink]="['/producto', producto.slug]"><img [alt]="producto.titulo" decoding="async" loading="lazy" [src]="imagenVitrina(producto)" width="64" height="64" style="width:64px;height:64px;object-fit:contain;" /></a>
                     <div>
                       <div class="uk-text-meta uk-text-xsmall">{{ producto.categoria }}</div>
                       <h4 class="uk-margin-remove uk-text-small"><a class="uk-link-heading" [routerLink]="['/producto', producto.slug]">{{ producto.titulo }}</a></h4>
@@ -598,7 +630,7 @@
         <section class="uk-section uk-section-default uk-section-small">
           <div class="uk-container">
             <h2 class="uk-text-center">Marcas populares</h2>
-            <div class="uk-margin-medium-top" uk-slider="finite: true"><div class="uk-position-relative"><div class="uk-grid-small uk-flex-middle" uk-grid=""><div class="uk-visible@m"><a href="#" uk-slidenav-previous="" uk-slider-item="previous"></a></div><div class="uk-width-expand uk-slider-container"><ul class="uk-slider-items uk-child-width-1-3 uk-child-width-1-6@s uk-grid uk-grid-large"><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Apple"><figure class="tm-media-box-wrap"><img alt="Apple" decoding="async" loading="lazy" src="assets/images/brands/apple.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Samsung"><figure class="tm-media-box-wrap"><img alt="Samsung" decoding="async" loading="lazy" src="assets/images/brands/samsung.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Sony"><figure class="tm-media-box-wrap"><img alt="Sony" decoding="async" loading="lazy" src="assets/images/brands/sony.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Microsoft"><figure class="tm-media-box-wrap"><img alt="Microsoft" decoding="async" loading="lazy" src="assets/images/brands/microsoft.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Intel"><figure class="tm-media-box-wrap"><img alt="Intel" decoding="async" loading="lazy" src="assets/images/brands/intel.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="HP"><figure class="tm-media-box-wrap"><img alt="HP" decoding="async" loading="lazy" src="assets/images/brands/hp.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="LG"><figure class="tm-media-box-wrap"><img alt="LG" decoding="async" loading="lazy" src="assets/images/brands/lg.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Lenovo"><figure class="tm-media-box-wrap"><img alt="Lenovo" decoding="async" loading="lazy" src="assets/images/brands/lenovo.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="ASUS"><figure class="tm-media-box-wrap"><img alt="ASUS" decoding="async" loading="lazy" src="assets/images/brands/asus.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Acer"><figure class="tm-media-box-wrap"><img alt="Acer" decoding="async" loading="lazy" src="assets/images/brands/acer.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Dell"><figure class="tm-media-box-wrap"><img alt="Dell" decoding="async" loading="lazy" src="assets/images/brands/dell.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Canon"><figure class="tm-media-box-wrap"><img alt="Canon" decoding="async" loading="lazy" src="assets/images/brands/canon.svg" /></figure></a></div></li></ul></div><div class="uk-visible@m"><a href="#" uk-slidenav-next="" uk-slider-item="next"></a></div></div></div><ul class="uk-slider-nav uk-dotnav uk-flex-center uk-margin-medium-top uk-hidden@m"></ul></div>
+            <div class="uk-margin-medium-top" uk-slider="finite: true"><div class="uk-position-relative"><div class="uk-grid-small uk-flex-middle" uk-grid=""><div class="uk-visible@m"><a href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slider-item="previous"></a></div><div class="uk-width-expand uk-slider-container"><ul class="uk-slider-items uk-child-width-1-3 uk-child-width-1-6@s uk-grid uk-grid-large"><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Apple"><figure class="tm-media-box-wrap"><img alt="Apple" decoding="async" loading="lazy" src="assets/images/brands/apple.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Samsung"><figure class="tm-media-box-wrap"><img alt="Samsung" decoding="async" loading="lazy" src="assets/images/brands/samsung.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Sony"><figure class="tm-media-box-wrap"><img alt="Sony" decoding="async" loading="lazy" src="assets/images/brands/sony.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Microsoft"><figure class="tm-media-box-wrap"><img alt="Microsoft" decoding="async" loading="lazy" src="assets/images/brands/microsoft.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Intel"><figure class="tm-media-box-wrap"><img alt="Intel" decoding="async" loading="lazy" src="assets/images/brands/intel.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="HP"><figure class="tm-media-box-wrap"><img alt="HP" decoding="async" loading="lazy" src="assets/images/brands/hp.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="LG"><figure class="tm-media-box-wrap"><img alt="LG" decoding="async" loading="lazy" src="assets/images/brands/lg.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Lenovo"><figure class="tm-media-box-wrap"><img alt="Lenovo" decoding="async" loading="lazy" src="assets/images/brands/lenovo.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="ASUS"><figure class="tm-media-box-wrap"><img alt="ASUS" decoding="async" loading="lazy" src="assets/images/brands/asus.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Acer"><figure class="tm-media-box-wrap"><img alt="Acer" decoding="async" loading="lazy" src="assets/images/brands/acer.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Dell"><figure class="tm-media-box-wrap"><img alt="Dell" decoding="async" loading="lazy" src="assets/images/brands/dell.svg" /></figure></a></div></li><li><div class="tm-ratio tm-ratio-16-9"><a class="uk-link-muted tm-media-box tm-grayscale" href="#" title="Canon"><figure class="tm-media-box-wrap"><img alt="Canon" decoding="async" loading="lazy" src="assets/images/brands/canon.svg" /></figure></a></div></li></ul></div><div class="uk-visible@m"><a href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slider-item="next"></a></div></div></div><ul class="uk-slider-nav uk-dotnav uk-flex-center uk-margin-medium-top uk-hidden@m"></ul></div>
             <div class="uk-margin uk-text-center"><a class="uk-link-muted uk-text-uppercase tm-link-to-all" routerLink="/productos-busqueda"><span>Ver todas las marcas</span><span uk-icon="icon: chevron-right; ratio: .75;"></span></a></div>
           </div>
         </section>
@@ -609,7 +641,7 @@
             <div class="uk-margin-medium-top" uk-slider="finite: true">
               <div class="uk-position-relative">
                 <div class="uk-grid-small uk-flex-middle" uk-grid="">
-                  <div class="uk-visible@m"><a href="javascript:void(0)" uk-slidenav-previous="" uk-slider-item="previous"></a></div>
+                  <div class="uk-visible@m"><a href="#" uk-slidenav-previous="" aria-label="Anterior" uk-slider-item="previous"></a></div>
                   <div class="uk-width-expand uk-slider-container">
                     <!-- Clase uk-grid (no atributo uk-grid=""): mismo patrón que "Marcas populares",
                          así la grilla no se reacomoda en varias filas en la primera carga. -->
@@ -639,7 +671,7 @@
                       </li>
                     </ul>
                   </div>
-                  <div class="uk-visible@m"><a href="javascript:void(0)" uk-slidenav-next="" uk-slider-item="next"></a></div>
+                  <div class="uk-visible@m"><a href="#" uk-slidenav-next="" aria-label="Siguiente" uk-slider-item="next"></a></div>
                 </div>
               </div>
               <ul class="uk-slider-nav uk-dotnav uk-flex-center uk-margin-medium-top uk-hidden@m"></ul>

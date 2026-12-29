@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Configuracion;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Configuracion\ImagenNosotrosRequest;
 use App\Http\Requests\Configuracion\PaginaNosotrosRequest;
@@ -48,7 +49,7 @@ class PaginaNosotrosController extends Controller
         $anterior = $pagina->pno_imagen;
 
         // putFile genera un nombre aleatorio: no se usa el nombre que mandó el cliente.
-        $ruta = Storage::disk('public')->putFile('nosotros', $request->file('imagen'));
+        $ruta = app(OptimizadorImagen::class)->guardar($request->file('imagen'), 'nosotros');
 
         $pagina->update(['pno_imagen' => $ruta, 'pno_usuid' => auth('api')->id()]);
 

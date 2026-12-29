@@ -33,12 +33,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: -8px 0 10px;
+  /* Alto mínimo de 24 px: objetivo táctil accesible (WCAG 2.5.8). */
+  min-height: 24px;
+  margin: -12px 0 6px;
   padding: 0;
   border: 0;
   background: none;
   font-size: 13px;
-  color: #999;
+  color: #6b6b6b;
   cursor: pointer;
 }
 .tm-comparar:hover,

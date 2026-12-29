@@ -84,11 +84,13 @@ export class AuthModalComponent {
 
     this.authService.login(this.email, this.password).subscribe({
       next: (resp: any) => {
-        if (resp && resp.status === 423) {
+        // 423 = cuenta bloqueada (manual o temporal); 429 = demasiados intentos.
+        if (resp && (resp.status === 423 || resp.status === 429)) {
           this.procesando = false;
+          const temporal = resp.status === 429 || resp.error?.codigo === 'CUENTA_BLOQUEADA_TEMPORAL';
           this.toastr.error(
-            'Cuenta bloqueada',
-            resp.error?.error || 'Tu cuenta fue bloqueada por demasiados intentos fallidos. Contacta al soporte.'
+            resp.error?.error || 'Tu cuenta fue bloqueada. Contactá al soporte.',
+            temporal ? 'Esperá un momento' : 'Cuenta bloqueada'
           );
           return;
         }

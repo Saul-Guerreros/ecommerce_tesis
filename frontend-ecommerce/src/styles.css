@@ -643,3 +643,51 @@ body .tm-vitrina .tm-product-card-body > .tm-product-card-add {
 .tm-legal .tm-contenido-quill li {
   margin-bottom: 0;
 }
+/* ==========================================================================
+   Accesibilidad: contraste y enlaces (WCAG 2.2 AA)
+   El tema usa #999 para textos secundarios: sobre blanco da 2,8:1 y el
+   mínimo para texto chico es 4,5:1. #6b6b6b da 5,3:1 y se ve casi igual.
+   ========================================================================== */
+.uk-text-meta,
+.uk-text-muted,
+.uk-link-muted,
+a.uk-link-muted,
+.uk-link-muted a,
+.uk-breadcrumb > * > *,
+.uk-article-meta {
+  color: #6b6b6b;
+}
+
+.uk-light .uk-text-meta,
+.uk-light .uk-text-muted,
+.uk-section-primary .uk-text-meta {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Etiqueta "Nuevo": blanco sobre #32d296 daba 1,9:1. */
+.uk-label-success {
+  background-color: #1f7a4d;
+}
+
+/* Un enlace dentro de un párrafo se distingue también por el subrayado,
+   no solo por el color (WCAG 1.4.1). Los botones y enlaces con clase
+   propia mantienen su estilo. */
+p a:not([class]),
+.tm-auth-pie a {
+  text-decoration: underline;
+}
+
+a.uk-link-muted:hover,
+.uk-link-muted a:hover {
+  color: #333;
+}
+
+/* Puntos de sliders: el punto sigue siendo chico, pero se separan para que
+   cada uno tenga un área táctil de 24 px sin pisar al vecino (WCAG 2.5.8). */
+.uk-dotnav {
+  margin-left: -16px;
+}
+
+.uk-dotnav > * {
+  padding-left: 16px;
+}

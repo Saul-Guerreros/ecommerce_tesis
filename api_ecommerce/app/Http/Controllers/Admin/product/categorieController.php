@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\product;
 
+use App\Services\Imagen\OptimizadorImagen;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\product\CategorieResource;
 use App\Models\product\categorie;
@@ -123,7 +124,7 @@ class categorieController extends Controller
         }
         
         if ($categoria->cat_imagen) {
-            Storage::disk('public')->delete($categoria->cat_imagen);
+            OptimizadorImagen::eliminar($categoria->cat_imagen);
         }
 
         $categoria->delete();
@@ -157,10 +158,10 @@ class categorieController extends Controller
 
         // Reemplazo: se borra el archivo anterior para no dejar basura en el disco
         if ($categoria->cat_imagen) {
-            Storage::disk('public')->delete($categoria->cat_imagen);
+            OptimizadorImagen::eliminar($categoria->cat_imagen);
         }
 
-        $categoria->cat_imagen = Storage::disk('public')->putFile('categorias', $request->file('imagen'));
+        $categoria->cat_imagen = app(OptimizadorImagen::class)->guardar($request->file('imagen'), 'categorias');
         $categoria->save();
 
         return response()->json(new CategorieResource($categoria), 200);
@@ -176,7 +177,7 @@ class categorieController extends Controller
         }
 
         if ($categoria->cat_imagen) {
-            Storage::disk('public')->delete($categoria->cat_imagen);
+            OptimizadorImagen::eliminar($categoria->cat_imagen);
             $categoria->cat_imagen = null;
             $categoria->save();
         }

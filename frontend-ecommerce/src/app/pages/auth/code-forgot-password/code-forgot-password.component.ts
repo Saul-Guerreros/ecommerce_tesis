@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '../service/auth.service';
@@ -12,6 +12,9 @@ import { AuthService } from '../service/auth.service';
   styleUrl: './code-forgot-password.component.css',
 })
 export class CodeForgotPasswordComponent {
+  /** Correo del paso 1: el backend busca el código solo entre los de ese usuario. */
+  @Input() email = '';
+
   code = '';
   procesando = false;
 
@@ -34,7 +37,7 @@ export class CodeForgotPasswordComponent {
     if (this.procesando) return;
 
     this.procesando = true;
-    this.authService.verifiedCode({ code }).subscribe({
+    this.authService.verifiedCode({ email: this.email.trim(), code }).subscribe({
       next: (resp: any) => {
         this.procesando = false;
         if (resp?.message == 200) {
