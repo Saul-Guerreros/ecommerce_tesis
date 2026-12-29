@@ -1,6 +1,11 @@
 <div class="uk-offcanvas-content">
   <app-header></app-header>
-  <router-outlet></router-outlet>
+  <!-- Contenedor con alto mínimo: mientras se descarga la página (rutas
+       con carga diferida) el pie queda fuera de la pantalla y no "salta"
+       cuando llega el contenido (CLS). -->
+  <div class="tm-contenido">
+    <router-outlet></router-outlet>
+  </div>
   <app-footer></app-footer>
 </div>
 <app-comparador-bandeja></app-comparador-bandeja>
